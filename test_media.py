@@ -3,9 +3,9 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-import requests
 from telethon import events
 
+import config
 from plugins import logger, telegraph
 
 
@@ -118,9 +118,53 @@ class MediaPluginTests(unittest.IsolatedAsyncioTestCase):
         profile_button = bot.send_message.await_args.kwargs["buttons"][0][0]
         self.assertEqual(profile_button.type.url, "tg://user?id=42")
 
-    async def test_telegraph_network_failure_returns_actionable_message(self):
+    async def test_tg_uploads_to_configured_public_telegram_channel(self):
         client = FakeClient()
-        telegraph.setup(client)
+        bot = SimpleNamespace(
+            send_file=AsyncMock(return_value=SimpleNamespace(id=321)),
+        )
+        telegraph.setup(client, bot=bot)
+        handler = next(
+            handler
+            for handler, builder in client.handlers
+            if isinstance(builder, events.NewMessage)
+            and builder.outgoing
+            and builder.pattern is not None
+        )
+        reply = SimpleNamespace(
+            media=object(),
+        )
+        async def download_media(path):
+            with open(path, "wb") as downloaded:
+                downloaded.write(b"gif bytes")
+            return path
+
+        reply.download_media = AsyncMock(side_effect=download_media)
+        event = SimpleNamespace(
+            reply_to_msg_id=1,
+            get_reply_message=AsyncMock(return_value=reply),
+            edit=AsyncMock(),
+        )
+
+        with patch.object(config, "TG_STORAGE_CHANNEL", "azuramedia"):
+            await handler(event)
+
+        bot.send_file.assert_awaited_once()
+        self.assertEqual(bot.send_file.await_args.args[0], "@azuramedia")
+        self.assertEqual(
+            bot.send_file.await_args.args[1],
+            reply.download_media.await_args.args[0],
+        )
+        self.assertIn("https://t.me/azuramedia/321", event.edit.await_args.args[0])
+        temp_path = reply.download_media.await_args.args[0]
+        self.assertFalse(os.path.exists(temp_path))
+
+    async def test_tg_reports_channel_upload_failure(self):
+        client = FakeClient()
+        bot = SimpleNamespace(
+            send_file=AsyncMock(side_effect=RuntimeError("channel permission denied")),
+        )
+        telegraph.setup(client, bot=bot)
         handler = next(
             handler
             for handler, builder in client.handlers
@@ -138,13 +182,10 @@ class MediaPluginTests(unittest.IsolatedAsyncioTestCase):
             edit=AsyncMock(),
         )
 
-        with patch(
-            "plugins.telegraph.asyncio.to_thread",
-            new=AsyncMock(side_effect=requests.ConnectionError("network unreachable")),
-        ):
+        with patch.object(config, "TG_STORAGE_CHANNEL", "azuramedia"):
             await handler(event)
 
-        self.assertIn("Check the host/container internet connection", event.edit.await_args.args[0])
+        self.assertIn("helper bot is an admin", event.edit.await_args.args[0])
 
 
 if __name__ == "__main__":

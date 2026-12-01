@@ -27,6 +27,7 @@ API_HASH=your_telegram_api_hash
 BOT_TOKEN=123456:your_bot_token
 OWNER_ID=123456789
 LOG_GROUP_ID=-1001234567890
+TG_STORAGE_CHANNEL=your_public_media_channel
 SESSION_NAMES=main,alt
 ```
 
@@ -232,6 +233,12 @@ Incoming private messages, mentions, and startup/session events are sent there.
 `.log` enables additional group join/leave/delete logs for the current process;
 that selection resets on restart.
 
+The `.tg` command stores replied-to media in a separate **public Telegram
+channel** and returns a `t.me` link. Set `TG_STORAGE_CHANNEL` to the channel's
+username without `@` and add the helper bot as an administrator with permission
+to post. Anyone with the resulting link can view the uploaded media, so do not
+use this for private content or your private log group.
+
 To set a ping image/GIF, upload it to Telegraph and send this command from a
 user account:
 
@@ -265,7 +272,7 @@ group permissions.
 | User info | `.id`, `.whois`, `.profile`, `.info`, `.uname`; reply to a user or pass a username/ID where supported |
 | News | `.news [topic]` lists headlines; `.news 3` opens item 3 from your latest list |
 | Research and translation | `.ask <question>`, `.askh <question>`; `.tr <language-code> <text>`, `.tr help`, or reply to a message with `.tr <code>` |
-| Music and media | `.song <name>`, `.lyrics <name>`, reply to media with `.tg` to create a Telegraph link |
+| Music and media | `.song <name>`, `.lyrics <name>`, reply to media with `.tg` to create a public Telegram link |
 | Media automation | Incoming YouTube/Instagram links in private chats are downloaded and returned |
 | Ping/PM media | `.addping <Telegraph URL>`, `.adddm <Telegraph URL>` |
 | Special-user list | In a private chat, `.add`, `.remove`, `.list`; `.azura` replies to special users when they mention Azura |
@@ -293,11 +300,8 @@ runtime.
   restart Azura.
 - Check `docker compose logs -f` for API credentials, log-group permissions,
   or dependency errors.
-- If `.tg` reports it cannot reach Telegraph, test outbound HTTPS from the
-  container with
-  `docker compose exec azura python -c "import requests; print(requests.get('https://telegra.ph', timeout=10).status_code)"`.
-  A connection error means Docker/WSL internet access, VPN, proxy, or firewall
-  settings need attention; retry `.tg` after connectivity is restored.
+- If `.tg` cannot upload, confirm `TG_STORAGE_CHANNEL` names a public channel
+  and that the helper bot is an administrator allowed to post there.
 - Never share QR codes, `.session` files, API credentials, bot tokens, login
   codes, or 2FA passwords. A Telegram session file grants access to its account.
 - Optional AI/news/music features need their respective API keys or services;
