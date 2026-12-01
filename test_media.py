@@ -7,6 +7,7 @@ from telethon import events
 
 import config
 from plugins import logger, telegraph
+from plugins.media_utils import resolve_saved_media
 
 
 class FakeClient:
@@ -24,6 +25,34 @@ class FakeClient:
 
 
 class MediaPluginTests(unittest.IsolatedAsyncioTestCase):
+    async def test_saved_telegram_post_link_resolves_to_media(self):
+        stored_media = object()
+        client = SimpleNamespace(
+            get_entity=AsyncMock(return_value="channel-entity"),
+            get_messages=AsyncMock(
+                return_value=SimpleNamespace(media=stored_media),
+            ),
+        )
+
+        with patch(
+            "plugins.media_utils.get_gif",
+            return_value="https://t.me/azuramedia/321",
+        ):
+            media = await resolve_saved_media(client, "ping")
+
+        self.assertIs(media, stored_media)
+        client.get_entity.assert_awaited_once_with("azuramedia")
+        client.get_messages.assert_awaited_once_with("channel-entity", ids=321)
+
+    async def test_saved_direct_media_url_is_returned_unchanged(self):
+        client = SimpleNamespace()
+        source = "https://telegra.ph/file/example.gif"
+
+        with patch("plugins.media_utils.get_gif", return_value=source):
+            media = await resolve_saved_media(client, "pm")
+
+        self.assertEqual(media, source)
+
     async def test_dm_media_is_downloaded_before_helper_bot_upload(self):
         client = FakeClient()
         bot = SimpleNamespace(

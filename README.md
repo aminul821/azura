@@ -239,17 +239,17 @@ username without `@` and add the helper bot as an administrator with permission
 to post. Anyone with the resulting link can view the uploaded media, so do not
 use this for private content or your private log group.
 
-To set a ping image/GIF, upload it to Telegraph and send this command from a
-user account:
+To set a ping image/GIF, reply to it with `.tg`, then save the resulting public
+Telegram post link from an authorized user account:
 
 ```text
-.addping https://telegra.ph/your-image
+.addping https://t.me/your_public_channel/123
 ```
 
-Then `.ping` sends the saved media with its latency result. To set the image
-used by the PM permit warning, use `.adddm https://telegra.ph/your-image`.
-These commands save the media URL to runtime data; use a valid direct
-Telegraph media URL.
+Then `.ping` sends the saved media with its latency result. For the PM permit
+warning, reply to the desired image/GIF with `.tg` and save its resulting post
+link using `.adddm https://t.me/your_public_channel/124`. The `.addping` and
+`.adddm` settings are independent. Direct media URLs are also supported.
 
 The DM logger downloads attachments through the user account and re-uploads
 them through the helper bot. This avoids passing a Telethon media reference
@@ -274,7 +274,7 @@ group permissions.
 | Research and translation | `.ask <question>`, `.askh <question>`; `.tr <language-code> <text>`, `.tr help`, or reply to a message with `.tr <code>` |
 | Music and media | `.song <name>`, `.lyrics <name>`, reply to media with `.tg` to create a public Telegram link |
 | Media automation | Incoming YouTube/Instagram links in private chats are downloaded and returned |
-| Ping/PM media | `.addping <Telegraph URL>`, `.adddm <Telegraph URL>` |
+| Ping/PM media | `.addping <Telegram post link>`, `.adddm <Telegram post link>` |
 | Special-user list | In a private chat, `.add`, `.remove`, `.list`; `.azura` replies to special users when they mention Azura |
 | PM permit controls | `.allow`/`.a`, `.disallow`/`.da`, `.pmblock`, `.pmunblock`, `.pmstatus`, `.pmusers`, `.pmwarns`, `.pmresetwarns`, `.pmsetwarns <1-20>`; log-group Approve/Block buttons are owner-only |
 | Group logging | `.log` enables group activity logging until the process restarts |

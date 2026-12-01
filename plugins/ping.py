@@ -1,7 +1,12 @@
+import logging
 import time
+
 from telethon import events
-from storage import get_gif
+
 from config import ASSISTANT_NAME
+from plugins.media_utils import resolve_saved_media
+
+LOG = logging.getLogger("Azura")
 
 
 def setup(client):
@@ -18,20 +23,14 @@ def setup(client):
             f"📶 Latency: `{latency} ms`"
         )
 
-        gif = get_gif("ping")
-
-        if gif:
-            try:
+        try:
+            media = await resolve_saved_media(client, "ping")
+            if media:
                 await event.delete()
-                await client.send_message(
-                    event.chat_id,
-                    text,
-                    file=gif
-                )
+                await client.send_file(event.chat_id, media, caption=text)
                 return
-            except Exception:
-                await client.send_message(event.chat_id, text)
-                return
+        except Exception:
+            LOG.exception("Could not send configured ping media.")
 
         try:
             await event.edit(text)

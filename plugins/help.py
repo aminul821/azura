@@ -37,8 +37,8 @@ PLUGIN_DESCRIPTIONS = {
 COMMAND_DESCRIPTIONS = {
     ".a": "Approve this DM user or the replied-to user.",
     ".add": "Add the current DM user to the special-user list.",
-    ".adddm": "Set the Telegraph media URL used in PM warnings.",
-    ".addping": "Set the Telegraph media URL used by `.ping`.",
+    ".adddm": "Set a Telegram storage post link or direct media URL for PM warnings.",
+    ".addping": "Set a Telegram storage post link or direct media URL for `.ping`.",
     ".allow": "Approve this DM user, a replied-to user, or a supplied ID/username.",
     ".ask": "Search multiple sources and summarize an answer.",
     ".askh": "Search multiple sources and return the answer in Hindi.",

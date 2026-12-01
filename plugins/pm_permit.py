@@ -5,6 +5,7 @@ from telethon.errors import RPCError
 from telethon.tl.functions.contacts import BlockRequest, UnblockRequest
 
 import config
+from plugins.media_utils import resolve_saved_media
 from storage import (
     allow_user,
     block_user,
@@ -13,7 +14,6 @@ from storage import (
     get_all_warns,
     get_approved_users,
     get_blocked_users,
-    get_gif,
     get_pm_max_warns,
     get_warns,
     is_allowed,
@@ -45,12 +45,12 @@ def setup(client, bot):
         return None
 
     async def send_warning(user_id, text):
-        gif = get_gif("pm")
-        if gif:
-            try:
-                return await client.send_file(user_id, gif, caption=text)
-            except RPCError:
-                LOG.exception("PM warning GIF could not be sent to %s.", user_id)
+        try:
+            media = await resolve_saved_media(client, "pm")
+            if media:
+                return await client.send_file(user_id, media, caption=text)
+        except Exception:
+            LOG.exception("PM warning media could not be sent to %s.", user_id)
         return await client.send_message(user_id, text)
 
     async def log_pm(sender, warns, limit):

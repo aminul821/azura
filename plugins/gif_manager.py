@@ -11,7 +11,9 @@ def setup(client):
         link = event.pattern_match.group(1)
 
         if not link:
-            return await event.edit("❌ Usage: `.addping <telegraph_link>`")
+            return await event.edit(
+                "❌ Usage: `.addping <Telegram .tg link or direct media URL>`"
+            )
 
         set_gif("ping", link.strip())
 
@@ -23,7 +25,9 @@ def setup(client):
         link = event.pattern_match.group(1)
 
         if not link:
-            return await event.edit("❌ Usage: `.adddm <telegraph_link>`")
+            return await event.edit(
+                "❌ Usage: `.adddm <Telegram .tg link or direct media URL>`"
+            )
 
         set_gif("pm", link.strip())
 
