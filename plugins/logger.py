@@ -9,6 +9,13 @@ DM_TRACK = {}
 LOG = logging.getLogger("Azura")
 
 
+def profile_url(user):
+    username = getattr(user, "username", None)
+    if username:
+        return f"https://t.me/{username}"
+    return f"tg://user?id={user.id}"
+
+
 def setup(client, bot):
 
     # =========================
@@ -41,7 +48,7 @@ def setup(client, bot):
         )
 
         buttons = [[
-            Button.url("👤 Profile", f"tg://user?id={sender.id}")
+            Button.url("👤 Profile", profile_url(sender))
         ]]
 
         if event.media:
@@ -151,7 +158,7 @@ def setup(client, bot):
         )
 
         buttons = [[
-            Button.url("👤 Profile", f"tg://user?id={sender.id}")
+            Button.url("👤 Profile", profile_url(sender))
         ]]
 
         if msg_link:

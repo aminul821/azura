@@ -48,6 +48,7 @@ class MediaPluginTests(unittest.IsolatedAsyncioTestCase):
         sender = SimpleNamespace(
             id=42,
             first_name="Sender",
+            username="sender",
             bot=False,
             is_self=False,
         )
@@ -75,12 +76,47 @@ class MediaPluginTests(unittest.IsolatedAsyncioTestCase):
             bot.send_file.assert_awaited_once()
             self.assertEqual(bot.send_file.await_args.args[1], uploaded_path)
             profile_button = bot.send_file.await_args.kwargs["buttons"][0][0]
-            self.assertEqual(profile_button.type.url, "tg://user?id=42")
+            self.assertEqual(profile_button.type.url, "https://t.me/sender")
             self.assertFalse(os.path.exists(uploaded_path))
         finally:
             path = client.download_media.await_args.kwargs.get("file")
             if path and os.path.exists(path):
                 os.remove(path)
+
+    async def test_dm_profile_button_uses_id_link_without_username(self):
+        client = FakeClient()
+        bot = SimpleNamespace(
+            send_file=AsyncMock(),
+            send_message=AsyncMock(),
+        )
+        logger.setup(client, bot=bot)
+        handler = next(
+            handler
+            for handler, builder in client.handlers
+            if isinstance(builder, events.NewMessage)
+            and builder.incoming
+            and builder.pattern is None
+        )
+        sender = SimpleNamespace(
+            id=42,
+            first_name="Sender",
+            username=None,
+            bot=False,
+            is_self=False,
+        )
+        event = SimpleNamespace(
+            is_private=True,
+            chat_id=42,
+            id=8,
+            media=None,
+            raw_text="hello",
+            get_sender=AsyncMock(return_value=sender),
+        )
+
+        await handler(event)
+
+        profile_button = bot.send_message.await_args.kwargs["buttons"][0][0]
+        self.assertEqual(profile_button.type.url, "tg://user?id=42")
 
     async def test_telegraph_network_failure_returns_actionable_message(self):
         client = FakeClient()
