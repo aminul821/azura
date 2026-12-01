@@ -84,10 +84,10 @@ async def main():
         )
         LOG.info("Helper bot and %s authorized user account(s) are running", authorized_count)
 
-        await asyncio.gather(
-            bot.run_until_disconnected(),
-            *(client.run_until_disconnected() for client in clients),
-        )
+        # Telethon starts update loops in connect(). Pending QR sessions must
+        # stay connected for QRLogin.wait(), but run_until_disconnected() sends
+        # GetStateRequest and fails for their not-yet-authorized auth keys.
+        await bot.run_until_disconnected()
     finally:
         active_clients = [bot, *clients]
         await asyncio.gather(
