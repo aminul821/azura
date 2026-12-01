@@ -75,8 +75,10 @@ is saved to the Docker volume and Azura starts that account's plugins. Repeat
 with `/login alt` for a second account. No account IDs need to be typed in;
 the account identity is read from the authorized session.
 
-If Telegram requires a 2FA password, Azura will not collect it in bot chat. Use
-the trusted-terminal fallback below. To stop the service, run
+If both accounts support QR login, run `/login main`, scan it with the first
+account, then run `/login alt` and scan it with the second. If either account
+requires a 2FA password, use the trusted-terminal fallback below for that
+slot; Azura will not collect passwords in bot chat. To stop the service, run
 `docker compose down`. Back up the `azura-state` volume securely; losing it
 requires authorizing the accounts again.
 
@@ -127,20 +129,32 @@ disabled, `docker compose` will not be available inside Ubuntu.
 
 ### Trusted-terminal login fallback
 
-Use this only on a trusted machine/terminal, such as when a Telegram account
-requires 2FA. Stop Azura first so the same session database is not opened by
-two processes:
+Use this only on a trusted machine/terminal when an account requires 2FA. Stop
+Azura first so the same session database is not opened by two processes. For
+two accounts that both require 2FA, authorize both slots before starting Azura
+again:
 
 ```sh
 docker compose down
 docker compose run --rm azura python /app/login.py main
+docker compose run --rm azura python /app/login.py alt
 docker compose up -d
 ```
 
-Choose a configured slot (`main` or `alt`). Enter the phone number, Telegram
-login code, and—if prompted—2FA password in the terminal, never in a chat. The
-session is saved to the same persistent Docker volume. The final command starts
-Azura again.
+If only one account needs the fallback, run `login.py` for that slot only. For
+each slot, enter its phone number, Telegram login code, and 2FA password in the
+terminal, never in a chat. Both sessions are saved to the same persistent
+Docker volume; the final command starts Azura again.
+
+For WSL, run the equivalent sequence in PowerShell, replacing `Ubuntu` if your
+distro has a different name:
+
+```powershell
+wsl -d Ubuntu -- bash -lc "cd ~/azura && docker compose down"
+wsl -d Ubuntu -- bash -lc "cd ~/azura && docker compose run --rm azura python /app/login.py main"
+wsl -d Ubuntu -- bash -lc "cd ~/azura && docker compose run --rm azura python /app/login.py alt"
+wsl -d Ubuntu -- bash -lc "cd ~/azura && docker compose up -d"
+```
 
 ## Run directly with Python
 
