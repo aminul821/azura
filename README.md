@@ -240,6 +240,11 @@ used by the PM permit warning, use `.adddm https://telegra.ph/your-image`.
 These commands save the media URL to runtime data; use a valid direct
 Telegraph media URL.
 
+The DM logger downloads attachments through the user account and re-uploads
+them through the helper bot. This avoids passing a Telethon media reference
+between different Telegram clients. If an attachment cannot be copied, the log
+group receives the message details with a media-copy warning.
+
 ## Plugin commands
 
 Commands are sent from an authorized user account, usually in the chat where
@@ -280,6 +285,11 @@ runtime.
   restart Azura.
 - Check `docker compose logs -f` for API credentials, log-group permissions,
   or dependency errors.
+- If `.tg` reports it cannot reach Telegraph, test outbound HTTPS from the
+  container with
+  `docker compose exec azura python -c "import requests; print(requests.get('https://telegra.ph', timeout=10).status_code)"`.
+  A connection error means Docker/WSL internet access, VPN, proxy, or firewall
+  settings need attention; retry `.tg` after connectivity is restored.
 - Never share QR codes, `.session` files, API credentials, bot tokens, login
   codes, or 2FA passwords. A Telegram session file grants access to its account.
 - Optional AI/news/music features need their respective API keys or services;

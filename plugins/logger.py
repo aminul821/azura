@@ -1,11 +1,15 @@
+import logging
+import os
+import tempfile
+
 from telethon import events, Button
 from config import LOG_GROUP_ID
-from bot import bot  # helper bot client
 
 DM_TRACK = {}
+LOG = logging.getLogger("Azura")
 
 
-def setup(client):
+def setup(client, bot):
 
     # =========================
     # DM LOGGER
@@ -41,14 +45,43 @@ def setup(client):
         ]]
 
         if event.media:
-            await event.forward_to("me")
+            temp_path = None
+            try:
+                suffix = event.file.ext if event.file and event.file.ext else ".bin"
+                with tempfile.NamedTemporaryFile(
+                    prefix="azura-dm-",
+                    suffix=suffix,
+                    delete=False,
+                ) as temp_file:
+                    temp_path = temp_file.name
 
-            await bot.send_file(
-                LOG_GROUP_ID,
-                event.media,
-                caption=caption,
-                buttons=buttons
-            )
+                downloaded_path = await client.download_media(
+                    event.message,
+                    file=temp_path,
+                )
+                if not downloaded_path:
+                    raise RuntimeError("Telethon returned no file for incoming DM media.")
+
+                await bot.send_file(
+                    LOG_GROUP_ID,
+                    downloaded_path,
+                    caption=caption,
+                    buttons=buttons,
+                )
+            except Exception:
+                LOG.exception(
+                    "Could not copy incoming DM media for account %s, message %s.",
+                    client.name,
+                    event.id,
+                )
+                await bot.send_message(
+                    LOG_GROUP_ID,
+                    caption + "\n\n⚠️ Media attachment could not be copied.",
+                    buttons=buttons,
+                )
+            finally:
+                if temp_path and os.path.exists(temp_path):
+                    os.remove(temp_path)
         else:
             await bot.send_message(
                 LOG_GROUP_ID,

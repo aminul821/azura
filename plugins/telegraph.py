@@ -1,9 +1,13 @@
+import asyncio
+import logging
 import os
+import tempfile
 import uuid
 import requests
 
 from telethon import events
-from telethon.tl.types import MessageMediaPhoto, MessageMediaDocument
+
+LOG = logging.getLogger("Azura")
 
 
 def upload_to_telegraph(file_path):
@@ -11,12 +15,18 @@ def upload_to_telegraph(file_path):
     Upload file to Telegraph and return link
     """
     url = "https://telegra.ph/upload"
-    with open(file_path, "rb") as f:
-        response = requests.post(url, files={"file": f})
+    with open(file_path, "rb") as file:
+        response = requests.post(url, files={"file": file}, timeout=(5, 30))
+    response.raise_for_status()
 
     result = response.json()
-    if not result or "src" not in result[0]:
-        return None
+    if (
+        not isinstance(result, list)
+        or not result
+        or not isinstance(result[0], dict)
+        or "src" not in result[0]
+    ):
+        raise ValueError("Telegraph returned an invalid upload response.")
 
     return "https://telegra.ph" + result[0]["src"]
 
@@ -36,25 +46,35 @@ def setup(client):
 
         await event.edit("📤 Uploading to Telegraph...")
 
-        # temp file
-        temp_name = f"/tmp/azura_{uuid.uuid4().hex}"
-
+        file_path = None
         try:
-            file_path = await reply.download_media(temp_name)
-            link = upload_to_telegraph(file_path)
+            with tempfile.NamedTemporaryFile(
+                prefix=f"azura-{uuid.uuid4().hex}-",
+                delete=False,
+            ) as temp_file:
+                temp_name = temp_file.name
 
-            if not link:
-                return await event.edit("❌ Telegraph upload failed")
+            file_path = await reply.download_media(temp_name)
+            if not file_path:
+                await event.edit("❌ Could not download the replied-to media.")
+                return
+
+            link = await asyncio.to_thread(upload_to_telegraph, file_path)
 
             await event.edit(
                 f"✅ **Telegraph Link Created**\n\n{link}"
             )
 
-        except Exception as e:
-            await event.edit(f"❌ Error: `{e}`")
+        except requests.RequestException:
+            LOG.exception("Telegraph upload failed due to a network or HTTP error.")
+            await event.edit(
+                "❌ Could not reach Telegraph. Check the host/container internet "
+                "connection and try again."
+            )
+        except Exception:
+            LOG.exception("Telegraph upload failed.")
+            await event.edit("❌ Telegraph upload failed. Check the service logs.")
 
         finally:
-            try:
+            if file_path and os.path.exists(file_path):
                 os.remove(file_path)
-            except Exception:
-                pass
