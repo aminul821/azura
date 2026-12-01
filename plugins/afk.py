@@ -43,6 +43,16 @@ FIRST_REPLY_USERS = {}
 
 AFK_MSGS = {}
 
+
+async def send_internal(send, *args, **kwargs):
+    global INTERNAL_SEND
+    INTERNAL_SEND = True
+    try:
+        return await send(*args, **kwargs)
+    finally:
+        INTERNAL_SEND = False
+
+
 # =====================
 # SYSTEM PROMPT
 # =====================
@@ -417,11 +427,10 @@ def setup(client):
 
         FIRST_REPLY_USERS.clear()
 
-        await e.reply(
-
+        await send_internal(
+            e.reply,
             f"🌙 AFK enabled.\n\n"
-
-            f"📝 Reason: {AFK_REASON}"
+            f"📝 Reason: {AFK_REASON}",
         )
 
     # =====================
@@ -539,11 +548,7 @@ def setup(client):
         # SEND
         # =====================
 
-        INTERNAL_SEND = True
-
-        r = await e.reply(reply)
-
-        INTERNAL_SEND = False
+        r = await send_internal(e.reply, reply)
 
         AFK_MSGS.setdefault(
 

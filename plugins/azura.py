@@ -9,7 +9,8 @@ SPECIAL_FILE = "special_users.json"
 
 def load_special():
     if os.path.exists(SPECIAL_FILE):
-        return set(json.load(open(SPECIAL_FILE)))
+        with open(SPECIAL_FILE, "r", encoding="utf-8") as file:
+            return set(json.load(file))
     return set()
 
 AZURA_REPLIES = [
@@ -46,9 +47,6 @@ AZURA_REPLIES = [
 ]
 
 def setup(client):
-
-    SPECIAL_USERS = load_special()
-
     @client.on(events.NewMessage(incoming=True))
     async def azura_call(event):
 
@@ -60,7 +58,7 @@ def setup(client):
         text = (event.raw_text or "").strip().lower()
 
         # special users only
-        if uid not in SPECIAL_USERS:
+        if uid not in load_special():
             return
 
         # ignore command-style calls

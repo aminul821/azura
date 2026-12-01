@@ -8,8 +8,9 @@ def setup(client):
 
     @client.on(events.NewMessage(outgoing=True, pattern=r"\.ping$"))
     async def ping_cmd(event):
-        start = time.time()
-        latency = int((time.time() - start) * 1000)
+        start = time.perf_counter()
+        await client.get_me()
+        latency = int((time.perf_counter() - start) * 1000)
 
         text = (
             f"⚡ **Pong!**\n\n"
