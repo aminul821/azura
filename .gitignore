@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+*.session
+*.session-journal
+__pycache__/
+*.pyc
+*.pyo
+venv/
+.venv/
+node_modules/
+*.log

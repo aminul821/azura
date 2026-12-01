@@ -1,0 +1,104 @@
+from telethon import events
+from azura_core.azura_ai import ask_azura
+import re
+
+# =========================
+# AZURA CHAT PLUGIN
+# =========================
+
+def setup(client):
+
+    @client.on(events.NewMessage)
+    async def azura_handler(event):
+
+        try:
+
+            text = event.raw_text or ""
+
+            if not text:
+                return
+
+            # =========================
+            # STRICT AZURA TRIGGER
+            # =========================
+
+            if not text.lower().startswith("azura"):
+                return
+
+            sender = await event.get_sender()
+
+            # ignore telegram bots
+            if getattr(sender, "bot", False):
+                return
+
+            # =========================
+            # REMOVE TRIGGER WORD
+            # =========================
+
+            query = re.sub(
+                r"^azura",
+                "",
+                text,
+                flags=re.IGNORECASE
+            ).strip()
+
+            # default msg
+            if not query:
+                query = "hello"
+
+            # =========================
+            # REPLY CONTEXT
+            # =========================
+
+            if event.is_reply:
+
+                replied = await event.get_reply_message()
+
+                if replied:
+
+                    replied_text = (
+                        replied.raw_text or ""
+                    )
+
+                    # media fallback
+                    if (
+                        replied.media and
+                        not replied_text
+                    ):
+                        replied_text = (
+                            "[Media/File/Image]"
+                        )
+
+                    query = f"""
+Replied Message:
+{replied_text}
+
+User Question:
+{query}
+"""
+
+            # =========================
+            # TYPING ACTION
+            # =========================
+
+            async with client.action(
+                event.chat_id,
+                "typing"
+            ):
+
+                reply = await ask_azura(query)
+
+            # =========================
+            # REPLY TO SAME MESSAGE
+            # =========================
+
+            await client.send_message(
+                event.chat_id,
+                reply,
+                reply_to=event.id
+            )
+
+        except Exception as e:
+
+            print("\n[AZURA CHAT ERROR]")
+            print(e)
