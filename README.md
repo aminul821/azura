@@ -80,6 +80,51 @@ the trusted-terminal fallback below. To stop the service, run
 `docker compose down`. Back up the `azura-state` volume securely; losing it
 requires authorizing the accounts again.
 
+### Windows PowerShell with WSL 2
+
+Install WSL from an **Administrator PowerShell** window, then restart Windows
+if prompted:
+
+```powershell
+wsl --install -d Ubuntu
+```
+
+Complete Ubuntu's first-run username/password setup. Install Docker Desktop for
+Windows, select the WSL 2 engine, and enable **Settings > Resources > WSL
+Integration > Ubuntu**. Keep the repository and session volume in Ubuntu's
+Linux filesystem (under `~/`), not `/mnt/c`, to avoid slow file access and
+SQLite session-file locking issues.
+
+Run these commands in PowerShell to clone and configure Azura inside Ubuntu:
+
+```powershell
+wsl -d Ubuntu -- bash -lc "sudo apt-get update && sudo apt-get install -y git"
+wsl -d Ubuntu -- bash -lc "cd ~ && git clone https://github.com/aminul821/azura.git"
+wsl -d Ubuntu -- bash -lc "cd ~/azura && cp .env.example .env && nano .env"
+```
+
+Fill out `.env` in the `nano` editor, save with **Ctrl+O**, press **Enter**, and
+exit with **Ctrl+X**. Then build and start the service from PowerShell:
+
+```powershell
+wsl -d Ubuntu -- bash -lc "cd ~/azura && docker compose version && docker compose build && docker compose up -d"
+wsl -d Ubuntu -- bash -lc "cd ~/azura && docker compose logs -f"
+```
+
+Open the helper bot in Telegram, send `/start`, then use `/sessions` and
+`/login main` (and `/login alt` if configured) to authorize accounts by QR.
+Manage the service later from PowerShell:
+
+```powershell
+wsl -d Ubuntu -- bash -lc "cd ~/azura && docker compose logs -f"
+wsl -d Ubuntu -- bash -lc "cd ~/azura && docker compose restart"
+wsl -d Ubuntu -- bash -lc "cd ~/azura && docker compose down"
+```
+
+If your Ubuntu distro has a different name, get it with `wsl --list --quiet`
+and replace `Ubuntu` in these commands. If Docker Desktop's WSL integration is
+disabled, `docker compose` will not be available inside Ubuntu.
+
 ### Trusted-terminal login fallback
 
 Use this only on a trusted machine/terminal, such as when a Telegram account
