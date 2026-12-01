@@ -1,35 +1,29 @@
+import re
+
 from telethon import events
-from telethon import events as tele_events
 
 from core.registry import LOADED_PLUGINS
 
 
-# =====================
-# COMMAND EXTRACTOR
-# =====================
-def extract_commands(module):
-    cmds = set()
+def extract_commands(client, module):
+    commands = set()
+    for callback, builder in client.list_event_handlers():
+        if callback.__module__ != module.__name__:
+            continue
+        if not isinstance(builder, events.NewMessage) or not builder.outgoing:
+            continue
 
-    for obj in module.__dict__.values():
-        builders = getattr(obj, "__dict__", {}).get("_event_builders", [])
+        pattern = getattr(builder.pattern, "__self__", None)
+        if pattern is None:
+            continue
 
-        for builder in builders:
-            if isinstance(builder, tele_events.NewMessage):
-                pat = builder.pattern
-                if not pat:
-                    continue
+        for match in re.finditer(
+            r"\\\.\(?([A-Za-z][A-Za-z0-9_]*(?:\|[A-Za-z][A-Za-z0-9_]*)*)",
+            pattern.pattern,
+        ):
+            commands.update(f".{name}" for name in match.group(1).split("|"))
 
-                try:
-                    raw = pat.pattern
-                except Exception:
-                    continue
-
-                if raw.startswith(r"\."):
-                    cmd = raw.replace(r"\.", ".")
-                    cmd = cmd.replace("$", "")
-                    cmds.add(cmd)
-
-    return sorted(cmds)
+    return sorted(commands)
 
 
 # =====================
@@ -73,7 +67,7 @@ def setup(client):
             return
 
         module = LOADED_PLUGINS[plugin]
-        cmds = extract_commands(module)
+        cmds = extract_commands(client, module)
 
         if not cmds:
             await event.edit("ℹ️ No commands found in this plugin.")

@@ -119,9 +119,16 @@ Manage the service later from PowerShell:
 
 ```powershell
 wsl -d Ubuntu -- bash -lc "cd ~/azura && docker compose logs -f"
+wsl -d Ubuntu -- bash -lc "cd ~/azura && git pull && COMPOSE_BAKE=false docker compose up -d --build"
 wsl -d Ubuntu -- bash -lc "cd ~/azura && docker compose restart"
 wsl -d Ubuntu -- bash -lc "cd ~/azura && docker compose down"
 ```
+
+The `.update` user command prints the host-side update instruction because
+Docker image builds must be run by Docker Compose on the host. Once
+`docker compose up -d --build` has started the updated container, no separate
+`.restart` command is needed. `.restart` remains available for restarting the
+current process without pulling code or rebuilding the image.
 
 If your Ubuntu distro has a different name, get it with `wsl --list --quiet`
 and replace `Ubuntu` in these commands. If Docker Desktop's WSL integration is
@@ -258,7 +265,7 @@ group permissions.
 | Analytics | `.stats`, `.topmentions` |
 | Summary | In a group, `.set` selects it; `.summary [12h] [user_id]` summarizes recent messages |
 | Animations | `.lmao`, `.lol`, `.cry`, `.love`, `.rip`, `.type`, `.thinking`, `.brain`, `.hack`, `.bomb`, `.loading`, `.count` |
-| Restart | `.restart` restarts the Azura process |
+| Update and restart | `.update` prints the correct host-side pull/rebuild command; `.restart` restarts the current Azura process |
 
 Some special-user replies are configured for specific IDs in plugin code and
 are separate from the editable `.add` / `.remove` list. Experimental modules
