@@ -1,61 +1,103 @@
 # Azura Telegram Userbot
 
-Azura is a Telethon-based userbot with a separate helper bot. The user account(s)
-run the commands and plugins; the helper bot is used for startup and DM logging.
+Azura runs one or two Telegram **user accounts** plus a separate Telegram
+**helper bot**. User accounts execute the plugins; the helper bot manages
+QR-based session login and sends logs. Account sessions are stored as private
+Telethon session files in the persistent `azura-state` volume. Azura does not
+send session strings, login codes, or 2FA passwords through bot chat.
 
-## Features
+## What you need
 
-- Moderation and cleanup: `.ban`, `.unban`, `.mute`, `.unmute`, `.tmute 10m`,
-  `.promote`, `.demote`, `.pin`, `.del`, and `.purge`
-- Account utilities: `.help`, `.intro`, `.id`, `.whois`, `.profile`, `.uname`,
-  `.health`, `.uptime`, and `.restart`
-- Messaging: AFK replies, PM approval (`.allow` / `.disallow`), translation
-  (`.tr`), news (`.news`), and web research (`.ask` / `.askh`)
-- Media and extras: `.song`, `.lyrics`, `.tg`, `.ping`, `.addping`, `.adddm`,
-  animations, mention analytics, group logging, and special-user replies
-
-Some optional integrations need their own API key. Without a Groq key, AFK
-replies use the built-in fallback; without a News API key, news uses RSS feeds.
-Music conversion requires FFmpeg. Experimental code under `azura_ai/`,
-`azura_core/`, and `core/` is not wired into the running userbot.
+- A Telegram API application from <https://my.telegram.org> (`API_ID` and
+  `API_HASH`).
+- A helper bot created with [@BotFather](https://t.me/BotFather) (`BOT_TOKEN`).
+- Your numeric Telegram user ID (`OWNER_ID`); you can look it up with a trusted
+  Telegram ID bot or from an existing authorized account.
+- A Telegram group for logs. Add the helper bot and give it permission to send
+  messages. The group ID is normally a negative number beginning with `-100`.
+- Docker with Docker Compose, or Python 3.10+ and FFmpeg for a direct install.
 
 ## Configure
 
-1. Create a Telegram API application at <https://my.telegram.org> and a helper
-   bot with BotFather. Add the helper bot to the log group and allow it to send
-   messages there.
-2. Copy `.env.example` to `.env` and set `API_ID`, `API_HASH`, `BOT_TOKEN`, and
-   `LOG_GROUP_ID`. Set `SESSION_NAMES=main` for one user account, or provide
-   comma-separated names such as `main,alt` for multiple accounts.
-3. Keep `.env` private. Telegram session files are authentication credentials;
-   never share or commit them.
+Copy `.env.example` to `.env` and fill in the required values:
 
-## Run with Docker Compose
-
-Build the image and authenticate the configured user accounts interactively:
-
-```sh
-docker compose build
-docker compose run --rm azura
+```dotenv
+API_ID=123456
+API_HASH=your_telegram_api_hash
+BOT_TOKEN=123456:your_bot_token
+OWNER_ID=123456789
+LOG_GROUP_ID=-1001234567890
+SESSION_NAMES=main,alt
 ```
 
-Enter the phone number and Telegram login code when prompted. After each
-configured account has logged in and Azura is running, press Ctrl+C. Session
-files and runtime JSON data are retained in the `azura-state` Docker volume.
-Start the service in the background:
+`OWNER_ID` is the administrator allowed to manage sessions through the helper
+bot. It is not the user account's session ID. Azura learns each account's
+identity after that account authorizes. `SESSION_NAMES` defines one or two
+session slots; use `main` for one account or `main,alt` for two. Do not put
+phone numbers, login codes, API hashes, bot tokens, or session files in GitHub.
+
+Optional API keys enable integrations:
+
+```dotenv
+NEWS_API_KEY=
+GROQ_API_KEY=
+GENIUS_TOKEN=
+```
+
+News falls back to public RSS feeds without `NEWS_API_KEY`. AFK replies use a
+built-in response without `GROQ_API_KEY`. `.lyrics` needs `GENIUS_TOKEN`.
+`.song` needs FFmpeg, which is included in the Docker image.
+
+## Deploy with Docker Compose
+
+From the repository directory:
 
 ```sh
+cp .env.example .env
+# Edit .env and set the required values above.
+docker compose build
 docker compose up -d
 docker compose logs -f
 ```
 
-Stop it with `docker compose down`. Back up the `azura-state` volume; losing it
-requires logging in again. FFmpeg and NLTK sentence-tokenizer data are installed
-in the image.
+Open a **private chat** with your helper bot and press **Start** (send `/start`).
+Then use these owner-only bot commands:
+
+- `/sessions` — show configured slots and login status
+- `/login main` — create a QR code for the `main` account
+- `/login alt` — create a QR code for the second account, if configured
+- `/cancel_login main` — cancel a pending QR login
+
+Scan the QR code in the Telegram app for the account being added: **Settings >
+Devices > Link Desktop Device**. Keep the QR private; anyone who scans it may
+authorize that Telegram account on the server. After authorization, the session
+is saved to the Docker volume and Azura starts that account's plugins. Repeat
+with `/login alt` for a second account. No account IDs need to be typed in;
+the account identity is read from the authorized session.
+
+If Telegram requires a 2FA password, Azura will not collect it in bot chat. Use
+the trusted-terminal fallback below. To stop the service, run
+`docker compose down`. Back up the `azura-state` volume securely; losing it
+requires authorizing the accounts again.
+
+### Trusted-terminal login fallback
+
+Use this only on a trusted machine/terminal, such as when a Telegram account
+requires 2FA. Stop Azura first so the same session database is not opened by
+two processes:
+
+```sh
+docker compose down
+docker compose run --rm azura python /app/login.py main
+docker compose up -d
+```
+
+Choose a configured slot (`main` or `alt`). Enter the phone number, Telegram
+login code, and—if prompted—2FA password in the terminal, never in a chat. The
+session is saved to the same persistent Docker volume. The final command starts
+Azura again.
 
 ## Run directly with Python
-
-Python 3.10+ and FFmpeg are required.
 
 ```sh
 python -m venv .venv
@@ -63,19 +105,76 @@ python -m venv .venv
 pip install -r requirements.txt
 python -m nltk.downloader punkt punkt_tab
 cp .env.example .env
+# Edit .env with the required values.
 python main.py
 ```
 
-The first run prompts for Telegram login details. Stop it after authentication;
-then start it under a process manager such as systemd or Docker to keep it
-running and restart it after failures.
+Once running, authorize accounts by messaging the helper bot as described
+above. For a terminal-based login instead, run `python login.py main` (or
+`python login.py alt`) before starting `python main.py`. Keep the process under
+a service manager so it restarts after host reboots.
 
-## Notes
+## Log group and ping images
 
-- Commands are sent from the logged-in user account. Admin commands require the
-  account to have the corresponding group permissions.
-- `.log` enables group event logging only until the process restarts.
-- Startup loads each plugin on every configured user account. The helper bot is
-  deliberately not given user-facing plugin handlers.
-- If Telegram credentials were previously committed to a public repository,
-  replace or revoke them where possible and keep the new values only in `.env`.
+The helper bot must be a member of `LOG_GROUP_ID` and have permission to send
+messages. The user accounts need to be able to access that group as well.
+Incoming private messages, mentions, and startup/session events are sent there.
+`.log` enables additional group join/leave/delete logs for the current process;
+that selection resets on restart.
+
+To set a ping image/GIF, upload it to Telegraph and send this command from a
+user account:
+
+```text
+.addping https://telegra.ph/your-image
+```
+
+Then `.ping` sends the saved media with its latency result. To set the image
+used by the PM permit warning, use `.adddm https://telegra.ph/your-image`.
+These commands save the media URL to runtime data; use a valid direct
+Telegraph media URL.
+
+## Plugin commands
+
+Commands are sent from an authorized user account, usually in the chat where
+they should run. Moderation commands require the account to have the relevant
+group permissions.
+
+| Plugin | Commands / behavior |
+|---|---|
+| Help and intro | `.help`, `.help <plugin>`, `.intro` |
+| Admin | Reply to a user: `.ban`, `.unban`, `.mute`, `.unmute`, `.tmute 10m`, `.promote`, `.demote`, `.pin` |
+| Cleanup | Reply to a message: `.del` deletes it; `.purge` deletes messages from the replied-to message through the command |
+| AFK | `.afk [reason]`; auto-AFK after inactivity; replies in private chats and when mentioned/replied to in groups |
+| PM permit | In a user's DM, `.allow` / `.a` approves and `.disallow` / `.da` revokes; unapproved users receive warnings |
+| Ping and health | `.ping`, `.health`, `.uptime` |
+| User info | `.id`, `.whois`, `.profile`, `.info`, `.uname`; reply to a user or pass a username/ID where supported |
+| News | `.news [topic]` lists headlines; `.news 3` opens item 3 from your latest list |
+| Research and translation | `.ask <question>`, `.askh <question>`; `.tr <language-code> <text>`, `.tr help`, or reply to a message with `.tr <code>` |
+| Music and media | `.song <name>`, `.lyrics <name>`, reply to media with `.tg` to create a Telegraph link |
+| Media automation | Incoming YouTube/Instagram links in private chats are downloaded and returned |
+| Ping/PM media | `.addping <Telegraph URL>`, `.adddm <Telegraph URL>` |
+| Special-user list | In a private chat, `.add`, `.remove`, `.list`; `.azura` replies to special users when they mention Azura |
+| Group logging | `.log` enables group activity logging until the process restarts |
+| Analytics | `.stats`, `.topmentions` |
+| Summary | In a group, `.set` selects it; `.summary [12h] [user_id]` summarizes recent messages |
+| Animations | `.lmao`, `.lol`, `.cry`, `.love`, `.rip`, `.type`, `.thinking`, `.brain`, `.hack`, `.bomb`, `.loading`, `.count` |
+| Restart | `.restart` restarts the Azura process |
+
+Some special-user replies are configured for specific IDs in plugin code and
+are separate from the editable `.add` / `.remove` list. Experimental modules
+under `azura_ai/`, `azura_core/`, and `core/` are not loaded by the current
+runtime.
+
+## Troubleshooting and safety
+
+- If `/login` is unavailable, confirm the helper bot is running, you sent it
+  `/start`, and `OWNER_ID` matches your numeric Telegram user ID.
+- If a slot is missing, add it to `SESSION_NAMES` (maximum two slots) and
+  restart Azura.
+- Check `docker compose logs -f` for API credentials, log-group permissions,
+  or dependency errors.
+- Never share QR codes, `.session` files, API credentials, bot tokens, login
+  codes, or 2FA passwords. A Telegram session file grants access to its account.
+- Optional AI/news/music features need their respective API keys or services;
+  other core commands do not require those keys.

@@ -14,8 +14,12 @@ class ConfigurationTests(unittest.TestCase):
             API_HASH="",
             BOT_TOKEN="",
             LOG_GROUP_ID=None,
+            OWNER_ID=None,
         ):
-            with self.assertRaisesRegex(RuntimeError, "API_ID.*API_HASH.*BOT_TOKEN.*LOG_GROUP_ID"):
+            with self.assertRaisesRegex(
+                RuntimeError,
+                "API_ID.*API_HASH.*BOT_TOKEN.*LOG_GROUP_ID.*OWNER_ID",
+            ):
                 config.validate_configuration()
 
     def test_account_sessions_are_built_from_names(self):
@@ -34,6 +38,10 @@ class ConfigurationTests(unittest.TestCase):
     def test_account_names_must_be_unique(self):
         with self.assertRaisesRegex(ValueError, "duplicates"):
             build_accounts("main,main")
+
+    def test_account_slots_are_limited_to_two(self):
+        with self.assertRaisesRegex(ValueError, "up to two"):
+            build_accounts("main,alt,third")
 
     def test_downloader_only_accepts_supported_video_hosts(self):
         self.assertTrue(is_video_link("https://youtu.be/example"))

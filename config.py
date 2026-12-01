@@ -57,6 +57,7 @@ def validate_configuration():
         "API_HASH": API_HASH,
         "BOT_TOKEN": BOT_TOKEN,
         "LOG_GROUP_ID": LOG_GROUP_ID,
+        "OWNER_ID": OWNER_ID,
     }
     missing = [name for name, value in required.items() if not value]
     if missing:

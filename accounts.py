@@ -8,6 +8,8 @@ def build_accounts(session_names=SESSION_NAMES):
     names = [name.strip() for name in session_names.split(",") if name.strip()]
     if not names:
         raise ValueError("SESSION_NAMES must contain at least one session name.")
+    if len(names) > 2:
+        raise ValueError("Azura supports up to two user sessions.")
     if len(names) != len(set(names)):
         raise ValueError("SESSION_NAMES cannot contain duplicates.")
 

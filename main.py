@@ -1,11 +1,13 @@
 import asyncio
 import logging
+from pathlib import Path
 
 from telethon import TelegramClient
 
 import config
 from accounts import ACCOUNTS
 from loader import load_plugins
+from session_login import register_session_commands
 
 logging.basicConfig(
     level=logging.INFO,
@@ -14,27 +16,35 @@ logging.basicConfig(
 LOG = logging.getLogger("Azura")
 
 clients = []
+clients_by_name = {}
+
+
+async def activate_user(account, user, helper_bot):
+    me = await user.get_me()
+    user.name = account["name"]
+    user.me = me
+    user.log_group = config.LOG_GROUP_ID
+    LOG.info("%s logged in as %s", user.name, me.first_name)
+    load_plugins(user, helper_bot=helper_bot)
 
 
 async def start_user(account, helper_bot):
+    Path(account["session"]).parent.mkdir(parents=True, exist_ok=True)
     user = TelegramClient(
         account["session"],
         account["api_id"],
         account["api_hash"],
     )
     try:
-        await user.start()
-        me = await user.get_me()
-
-        if config.OWNER_ID is None:
-            config.OWNER_ID = me.id
-
-        user.name = account["name"]
-        user.me = me
-        user.log_group = config.LOG_GROUP_ID
-        LOG.info("%s logged in as %s", user.name, me.first_name)
-
-        load_plugins(user, helper_bot=helper_bot)
+        await user.connect()
+        if await user.is_user_authorized():
+            await activate_user(account, user, helper_bot)
+        else:
+            LOG.info(
+                "Session %s needs QR authorization. Use /login %s with the helper bot.",
+                account["name"],
+                account["name"],
+            )
         return user
     except BaseException:
         await user.disconnect()
@@ -50,15 +60,29 @@ async def main():
     try:
         await start_bot()
         for account in ACCOUNTS:
-            clients.append(await start_user(account, helper_bot=bot))
+            user = await start_user(account, helper_bot=bot)
+            clients.append(user)
+            clients_by_name[account["name"]] = user
+
+        register_session_commands(
+            bot,
+            ACCOUNTS,
+            clients_by_name,
+            lambda account, user: activate_user(account, user, bot),
+        )
+
+        authorized_count = sum(
+            [await client.is_user_authorized() for client in clients]
+        )
 
         await bot.send_message(
             config.LOG_GROUP_ID,
             "Azura started.\n"
-            f"Accounts online: {len(clients)}\n"
+            f"User accounts authorized: {authorized_count}/{len(clients)}\n"
+            "Use /start with the helper bot, then /login <slot> for pending sessions.\n"
             "Helper bot online.",
         )
-        LOG.info("All accounts and plugins are running")
+        LOG.info("Helper bot and %s authorized user account(s) are running", authorized_count)
 
         await asyncio.gather(
             bot.run_until_disconnected(),
