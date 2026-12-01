@@ -127,6 +127,46 @@ If your Ubuntu distro has a different name, get it with `wsl --list --quiet`
 and replace `Ubuntu` in these commands. If Docker Desktop's WSL integration is
 disabled, `docker compose` will not be available inside Ubuntu.
 
+#### Fix `permission denied` connecting to `/var/run/docker.sock`
+
+Choose **one** Docker setup:
+
+- **Docker Desktop (recommended):** Make sure Docker Desktop is running, its
+  WSL 2 engine is enabled, and **Settings > Resources > WSL Integration >
+  Ubuntu** is on. Then restart WSL from PowerShell:
+
+  ```powershell
+  wsl --shutdown
+  wsl -d Ubuntu -- bash -lc "docker info"
+  ```
+
+- **Docker Engine installed inside Ubuntu:** Start it and add your Ubuntu user
+  to the Docker socket group. The Docker group grants root-equivalent access;
+  only do this for a trusted account:
+
+  ```powershell
+  wsl -d Ubuntu -- bash -lc "sudo service docker start"
+  wsl -d Ubuntu -- bash -lc "sudo usermod -aG docker `$USER"
+  wsl --shutdown
+  wsl -d Ubuntu -- bash -lc "id -nG && docker info"
+  ```
+
+  If `docker info` still reports permission denied, inspect the socket owner
+  with `ls -l /var/run/docker.sock` and make sure your user belongs to its
+  group. Avoid running the entire bot as root just to work around socket
+  permissions. Don't run the Ubuntu Engine and Docker Desktop integration
+  against the same distro at the same time.
+
+The `buildx isn't installed` Bake warning is separate from socket permissions.
+It is safe to disable Compose Bake for this project and use the standard
+builder:
+
+```powershell
+wsl -d Ubuntu -- bash -lc "cd ~/azura && COMPOSE_BAKE=false docker compose build"
+wsl -d Ubuntu -- bash -lc "cd ~/azura && docker compose up -d"
+wsl -d Ubuntu -- bash -lc "cd ~/azura && docker compose logs -f"
+```
+
 ### Trusted-terminal login fallback
 
 Use this only on a trusted machine/terminal when an account requires 2FA. Stop
