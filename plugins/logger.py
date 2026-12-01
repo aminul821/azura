@@ -41,7 +41,7 @@ def setup(client, bot):
         )
 
         buttons = [[
-            Button.url("👤 Profile", f"tg://openmessage?user_id={sender.id}")
+            Button.url("👤 Profile", f"tg://user?id={sender.id}")
         ]]
 
         if event.media:
@@ -151,7 +151,7 @@ def setup(client, bot):
         )
 
         buttons = [[
-            Button.url("👤 Profile", f"tg://openmessage?user_id={sender.id}")
+            Button.url("👤 Profile", f"tg://user?id={sender.id}")
         ]]
 
         if msg_link:

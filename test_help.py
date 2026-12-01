@@ -3,7 +3,7 @@ import unittest
 
 from telethon import events
 
-from plugins.help import extract_commands
+from plugins.help import COMMAND_DESCRIPTIONS, PLUGIN_DESCRIPTIONS, extract_commands
 
 
 class HelpCommandTests(unittest.TestCase):
@@ -48,6 +48,9 @@ class HelpCommandTests(unittest.TestCase):
             extract_commands(FakeClient(), module),
             [".health", ".restart", ".update", ".uptime"],
         )
+        self.assertIn(".restart", COMMAND_DESCRIPTIONS)
+        self.assertIn(".update", COMMAND_DESCRIPTIONS)
+        self.assertIn("Approve", PLUGIN_DESCRIPTIONS["pm_permit"])
 
 
 if __name__ == "__main__":

@@ -48,6 +48,10 @@ News falls back to public RSS feeds without `NEWS_API_KEY`. AFK replies use a
 built-in response without `GROQ_API_KEY`. `.lyrics` needs `GENIUS_TOKEN`.
 `.song` needs FFmpeg, which is included in the Docker image.
 
+`MAX_PM_WARN` sets the initial PM warning limit (default `3`). The owner can
+change it at runtime with `.pmsetwarns <1-20>`; that override is persisted in
+`data.json` across restarts.
+
 ## Deploy with Docker Compose
 
 From the repository directory:
@@ -257,7 +261,6 @@ group permissions.
 | Admin | Reply to a user: `.ban`, `.unban`, `.mute`, `.unmute`, `.tmute 10m`, `.promote`, `.demote`, `.pin` |
 | Cleanup | Reply to a message: `.del` deletes it; `.purge` deletes messages from the replied-to message through the command |
 | AFK | `.afk [reason]`; auto-AFK after inactivity; replies in private chats and when mentioned/replied to in groups |
-| PM permit | In a user's DM, `.allow` / `.a` approves and `.disallow` / `.da` revokes; unapproved users receive warnings |
 | Ping and health | `.ping`, `.health`, `.uptime` |
 | User info | `.id`, `.whois`, `.profile`, `.info`, `.uname`; reply to a user or pass a username/ID where supported |
 | News | `.news [topic]` lists headlines; `.news 3` opens item 3 from your latest list |
@@ -266,6 +269,7 @@ group permissions.
 | Media automation | Incoming YouTube/Instagram links in private chats are downloaded and returned |
 | Ping/PM media | `.addping <Telegraph URL>`, `.adddm <Telegraph URL>` |
 | Special-user list | In a private chat, `.add`, `.remove`, `.list`; `.azura` replies to special users when they mention Azura |
+| PM permit controls | `.allow`/`.a`, `.disallow`/`.da`, `.pmblock`, `.pmunblock`, `.pmstatus`, `.pmusers`, `.pmwarns`, `.pmresetwarns`, `.pmsetwarns <1-20>`; log-group Approve/Block buttons are owner-only |
 | Group logging | `.log` enables group activity logging until the process restarts |
 | Analytics | `.stats`, `.topmentions` |
 | Summary | In a group, `.set` selects it; `.summary [12h] [user_id]` summarizes recent messages |
@@ -281,6 +285,10 @@ runtime.
 
 - If `/login` is unavailable, confirm the helper bot is running, you sent it
   `/start`, and `OWNER_ID` matches your numeric Telegram user ID.
+- PM approvals and denylist entries are shared across both user accounts.
+  Telegram's actual block/unblock action is applied account-by-account;
+  `.pmunblock` removes a user from the shared denylist only after all active
+  accounts can unblock them.
 - If a slot is missing, add it to `SESSION_NAMES` (maximum two slots) and
   restart Azura.
 - Check `docker compose logs -f` for API credentials, log-group permissions,

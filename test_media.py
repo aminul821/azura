@@ -74,6 +74,8 @@ class MediaPluginTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(uploaded_path.startswith("/tmp/azura-dm-"))
             bot.send_file.assert_awaited_once()
             self.assertEqual(bot.send_file.await_args.args[1], uploaded_path)
+            profile_button = bot.send_file.await_args.kwargs["buttons"][0][0]
+            self.assertEqual(profile_button.type.url, "tg://user?id=42")
             self.assertFalse(os.path.exists(uploaded_path))
         finally:
             path = client.download_media.await_args.kwargs.get("file")
