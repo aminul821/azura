@@ -30,7 +30,7 @@ def setup(client):
     # =====================
     # ADD USER
     # =====================
-    @client.on(events.NewMessage(outgoing=True, pattern=r"\.add"))
+    @client.on(events.NewMessage(outgoing=True, pattern=r"\.add$"))
     async def add_user(e):
 
         if not e.is_private:
@@ -52,7 +52,7 @@ def setup(client):
     # =====================
     # REMOVE USER
     # =====================
-    @client.on(events.NewMessage(outgoing=True, pattern=r"\.remove"))
+    @client.on(events.NewMessage(outgoing=True, pattern=r"\.remove$"))
     async def remove_user(e):
 
         if not e.is_private:
@@ -74,7 +74,7 @@ def setup(client):
     # =====================
     # LIST USERS
     # =====================
-    @client.on(events.NewMessage(outgoing=True, pattern=r"\.list"))
+    @client.on(events.NewMessage(outgoing=True, pattern=r"\.list$"))
     async def list_users(e):
 
         users = load_users()

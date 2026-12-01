@@ -125,7 +125,7 @@ async def get_news_list(topic=None):
 
 def setup(client):
 
-    @client.on(events.NewMessage(pattern=r"\.news(?:\s+(.*))?"))
+    @client.on(events.NewMessage(outgoing=True, pattern=r"^\.news(?:\s+(.*))?$"))
     async def news_handler(event):
 
         args = event.pattern_match.group(1)

@@ -16,7 +16,7 @@ def setup(client):
         set_gif("ping", link.strip())
 
         await event.edit("✅ **Ping GIF link saved**")
-        await log(f"🎞 Ping GIF updated\n{link}")
+        LOG.info("Ping GIF updated")
 
     @client.on(events.NewMessage(outgoing=True, pattern=r"\.adddm(?:\s+(.+))?$"))
     async def add_pm_gif(event):
@@ -28,4 +28,4 @@ def setup(client):
         set_gif("pm", link.strip())
 
         await event.edit("✅ **PM Permit GIF link saved**")
-        await log(f"🎞 PM Permit GIF updated\n{link}")
+        LOG.info("PM GIF updated")

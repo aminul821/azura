@@ -1,11 +1,9 @@
 from pyrogram import Client
+from config import API_HASH, API_ID
 
 # =====================================
 # GET THESE FROM https://my.telegram.org
 # =====================================
-
-API_ID = 2530306
-API_HASH = "5ceff6daaeaa909c7d0084d092bff94f"
 
 # =====================================
 # SESSION GENERATOR

@@ -3,18 +3,6 @@ from datetime import datetime, timedelta, timezone
 from collections import Counter
 import re
 import random
-import nltk
-
-try:
-    nltk.data.find('tokenizers/punkt')
-except LookupError:
-    nltk.download('punkt')
-
-try:
-    nltk.data.find('tokenizers/punkt_tab')
-except LookupError:
-    nltk.download('punkt_tab')
-# 🔥 SUMY IMPORT
 from sumy.parsers.plaintext import PlaintextParser
 from sumy.nlp.tokenizers import Tokenizer
 from sumy.summarizers.lsa import LsaSummarizer
@@ -76,7 +64,7 @@ def setup(client):
     # =====================
     # SET
     # =====================
-    @client.on(events.NewMessage(pattern=r"\.set"))
+    @client.on(events.NewMessage(outgoing=True, pattern=r"^\.set$"))
     async def set_group(event):
         me = await client.get_me()
         if event.sender_id != me.id:
@@ -90,7 +78,7 @@ def setup(client):
     # =====================
     # SUMMARY
     # =====================
-    @client.on(events.NewMessage(pattern=r"\.summary(?: (.*))?"))
+    @client.on(events.NewMessage(outgoing=True, pattern=r"^\.summary(?: (.*))?$"))
     async def summary(event):
         me = await client.get_me()
         if event.sender_id != me.id:

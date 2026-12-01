@@ -67,7 +67,10 @@ def language_help_text():
 
 def setup(client):
 
-    @client.on(events.NewMessage(pattern=r"^\.tr(?:\s+(\w[\w-]*))?(?:\s+(.+))?"))
+    @client.on(events.NewMessage(
+        outgoing=True,
+        pattern=r"^\.tr(?:\s+(\w[\w-]*))?(?:\s+(.+))?$",
+    ))
     async def translate_handler(event):
         lang = event.pattern_match.group(1)
         inline_text = event.pattern_match.group(2)

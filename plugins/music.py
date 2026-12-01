@@ -18,12 +18,15 @@ SANGMATA_SAFE = True  # just for consistency
 def setup(client):
 
     # ---------- Genius ----------
-    genius = lyricsgenius.Genius(
-        GENIUS_TOKEN,
-        skip_non_songs=True,
-        excluded_terms=["(Remix)", "(Live)"],
-        remove_section_headers=True,
-        verbose=False,
+    genius = (
+        lyricsgenius.Genius(
+            GENIUS_TOKEN,
+            skip_non_songs=True,
+            excluded_terms=["(Remix)", "(Live)"],
+            remove_section_headers=True,
+        )
+        if GENIUS_TOKEN
+        else None
     )
 
     # =====================
@@ -89,6 +92,10 @@ def setup(client):
         query = event.pattern_match.group(1).strip()
         if not query:
             await event.edit("❌ Usage: `.lyrics <song name>`")
+            return
+
+        if genius is None:
+            await event.edit("❌ Set GENIUS_TOKEN to enable lyrics lookup.")
             return
 
         await event.edit("📜 **Fetching lyrics…**")

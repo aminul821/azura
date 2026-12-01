@@ -1,9 +1,7 @@
 
 from telethon.sync import TelegramClient
 from telethon.sessions import StringSession
-
-API_ID = 2530306
-API_HASH = "5ceff6daaeaa909c7d0084d092bff94f"
+from config import API_HASH, API_ID
 
 with TelegramClient(
     StringSession(),

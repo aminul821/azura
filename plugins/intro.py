@@ -29,7 +29,7 @@ def setup(client):
         SPECIAL_USERS = load_special_users()
 
         text = (
-            f"✨ **Hello, I am Azura , Aminul's personal assistant ** ✨\n\n"
+            f"✨ **Hello, I am Azura, {OWNER_NAME}'s personal assistant** ✨\n\n"
             f"🤖 A powerful **Telethon-based Userbot**\n"
             f"⚙️ Telethon Version: `{telethon_version}`\n\n"
 

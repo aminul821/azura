@@ -1,6 +1,7 @@
 from telethon import events
 from datetime import datetime
 from openai import OpenAI
+from config import GROQ_API_KEY
 
 import asyncio
 import random
@@ -10,10 +11,7 @@ import time
 # GROQ CONFIG
 # =====================
 
-GROQ_KEYS = [
-
-    "YOUR_GROQ_API_KEY",
-]
+GROQ_KEYS = [GROQ_API_KEY] if GROQ_API_KEY else []
 
 MODELS = [
 

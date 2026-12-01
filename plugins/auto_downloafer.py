@@ -1,36 +1,70 @@
 from telethon import events
 import subprocess
 import os
-import re
 import asyncio
+import logging
+import shutil
+import tempfile
+from urllib.parse import urlsplit
 
 DOWNLOAD_DIR = "downloads"
 POWERED = "🔥 Powered by Azura"
+LOG = logging.getLogger("Azura")
 
 os.makedirs(DOWNLOAD_DIR, exist_ok=True)
 
-YOUTUBE_REGEX = r"(youtube\.com|youtu\.be)"
-INSTAGRAM_REGEX = r"(instagram\.com)"
+ALLOWED_HOSTS = {
+    "youtube.com",
+    "www.youtube.com",
+    "m.youtube.com",
+    "youtu.be",
+    "instagram.com",
+    "www.instagram.com",
+    "m.instagram.com",
+}
 
 def is_video_link(text):
-    return re.search(YOUTUBE_REGEX, text) or re.search(INSTAGRAM_REGEX, text)
+    try:
+        parsed = urlsplit(text.strip())
+        return (
+            parsed.scheme in {"http", "https"}
+            and parsed.hostname is not None
+            and parsed.hostname.lower() in ALLOWED_HOSTS
+        )
+    except ValueError:
+        return False
 
 def download_video(url):
-    outtmpl = os.path.join(DOWNLOAD_DIR, "%(title).50s.%(ext)s")
+    temp_dir = tempfile.mkdtemp(prefix="azura-", dir=DOWNLOAD_DIR)
+    outtmpl = os.path.join(temp_dir, "%(title).50s.%(ext)s")
     cmd = [
         "yt-dlp",
         "-f", "mp4/best",
+        "--no-playlist",
         "-o", outtmpl,
         url
     ]
-    subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        subprocess.run(
+            cmd,
+            check=True,
+            timeout=300,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+    except BaseException:
+        shutil.rmtree(temp_dir, ignore_errors=True)
+        raise
 
-    files = sorted(
-        [os.path.join(DOWNLOAD_DIR, f) for f in os.listdir(DOWNLOAD_DIR)],
-        key=os.path.getctime,
-        reverse=True
-    )
-    return files[0] if files else None
+    files = [
+        os.path.join(temp_dir, name)
+        for name in os.listdir(temp_dir)
+        if os.path.isfile(os.path.join(temp_dir, name))
+    ]
+    if not files:
+        shutil.rmtree(temp_dir, ignore_errors=True)
+        return None
+    return max(files, key=os.path.getctime)
 
 def setup(client):
 
@@ -51,7 +85,12 @@ def setup(client):
 
         # typing…
         async with client.action(event.chat_id, "upload_video"):
-            file_path = await asyncio.to_thread(download_video, text)
+            try:
+                file_path = await asyncio.to_thread(download_video, text)
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+                LOG.warning("Video download failed: %s", exc)
+                await event.reply("❌ Download failed.")
+                return
 
         if not file_path or not os.path.exists(file_path):
             await event.reply("❌ Download failed.")
@@ -64,7 +103,4 @@ def setup(client):
                 caption=POWERED
             )
         finally:
-            try:
-                os.remove(file_path)
-            except:
-                pass
+            shutil.rmtree(os.path.dirname(file_path), ignore_errors=True)

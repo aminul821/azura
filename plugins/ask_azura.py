@@ -94,7 +94,7 @@ def to_hindi(text):
 # ===========================
 def setup(client):
 
-    @client.on(events.NewMessage(pattern=r"^\.ask(h)? (.+)"))
+    @client.on(events.NewMessage(outgoing=True, pattern=r"^\.ask(h)? (.+)$"))
     async def ask_azura(event):
         force_hindi = bool(event.pattern_match.group(1))
         query = event.pattern_match.group(2).strip()

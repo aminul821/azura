@@ -1,16 +1,12 @@
 import asyncio
 import logging
-from telethon import TelegramClient
-from accounts import ACCOUNTS
-from config import *
-from bot import bot, start_bot
-import os
-import importlib
 
-# =====================
-# AZURA LOGGING ONLY
-# =====================
-logging.getLogger().handlers.clear()
+from telethon import TelegramClient
+
+import config
+from accounts import ACCOUNTS
+from loader import load_plugins
+
 logging.basicConfig(
     level=logging.INFO,
     format="Azura | %(levelname)s | %(message)s",
@@ -20,84 +16,70 @@ LOG = logging.getLogger("Azura")
 clients = []
 
 
-# =====================
-# LOAD PLUGINS (OLD STYLE FIX)
-# =====================
-def load_plugins(client):
-    for file in os.listdir("plugins"):
-        if file.endswith(".py") and not file.startswith("_"):
-            module = importlib.import_module(f"plugins.{file[:-3]}")
-            if hasattr(module, "setup"):
-                module.setup(client)
-
-
-# =====================
-# START SINGLE USER
-# =====================
-async def start_user(acc):
-
+async def start_user(account, helper_bot):
     user = TelegramClient(
-        acc["session"],
-        acc["api_id"],
-        acc["api_hash"],
+        account["session"],
+        account["api_id"],
+        account["api_hash"],
     )
+    try:
+        await user.start()
+        me = await user.get_me()
 
-    await user.start()
-    me = await user.get_me()
+        if config.OWNER_ID is None:
+            config.OWNER_ID = me.id
 
-    # 👇 identity attach
-    user.name = acc["name"]
-    user.me = me
-    user.log_group = LOG_GROUP_ID  # same group
+        user.name = account["name"]
+        user.me = me
+        user.log_group = config.LOG_GROUP_ID
+        LOG.info("%s logged in as %s", user.name, me.first_name)
 
-    LOG.info(f"👤 {user.name} logged in as: {me.first_name}")
+        load_plugins(user, helper_bot=helper_bot)
+        return user
+    except BaseException:
+        await user.disconnect()
+        raise
 
-    # load plugins for this user
-    load_plugins(user)
 
-    return user
-
-
-# =====================
-# MAIN
-# =====================
 async def main():
+    config.validate_configuration()
+    LOG.info("Starting Azura userbot")
 
-    LOG.info("🔥 Starting Azura Userbot (Multi-ID)...")
+    from bot import bot, start_bot
 
-    # start helper bot
-    await start_bot()
+    try:
+        await start_bot()
+        for account in ACCOUNTS:
+            clients.append(await start_user(account, helper_bot=bot))
 
-    # start all user accounts
-    global clients
-    clients = await asyncio.gather(
-        *[start_user(acc) for acc in ACCOUNTS]
-    )
+        await bot.send_message(
+            config.LOG_GROUP_ID,
+            "Azura started.\n"
+            f"Accounts online: {len(clients)}\n"
+            "Helper bot online.",
+        )
+        LOG.info("All accounts and plugins are running")
 
-    # load plugins for helper bot
-    load_plugins(bot)
-
-    LOG.info("✅ All plugins loaded")
-    LOG.info("🔥 Azura is now running")
-
-    # 🔔 restart log
-    await bot.send_message(
-        LOG_GROUP_ID,
-        "🔄 **Azura Restarted (Multi-ID)**\n\n"
-        f"👥 Accounts: {len(clients)}\n"
-        "✅ All userbots active\n"
-        "✅ Helper bot active"
-    )
-
-    # keep running
-    await asyncio.Event().wait()
+        await asyncio.gather(
+            bot.run_until_disconnected(),
+            *(client.run_until_disconnected() for client in clients),
+        )
+    finally:
+        active_clients = [bot, *clients]
+        await asyncio.gather(
+            *(client.disconnect() for client in active_clients),
+            return_exceptions=True,
+        )
 
 
-# =====================
-# ENTRY POINT
-# =====================
 if __name__ == "__main__":
+    try:
+        config.validate_configuration()
+    except RuntimeError as exc:
+        LOG.error("%s", exc)
+        raise SystemExit(2) from None
+
     try:
         asyncio.run(main())
     except (KeyboardInterrupt, SystemExit):
-        LOG.info("❌ Azura stopped")
+        LOG.info("Azura stopped")

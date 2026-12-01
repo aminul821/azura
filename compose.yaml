@@ -1,0 +1,13 @@
+services:
+  azura:
+    build: .
+    env_file:
+      - .env
+    working_dir: /state
+    command: ["python", "/app/main.py"]
+    restart: unless-stopped
+    volumes:
+      - azura-state:/state
+
+volumes:
+  azura-state:
