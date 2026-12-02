@@ -112,12 +112,34 @@ def setup(client):
             afk_time = datetime.now()
             first_reply_users.clear()
 
+    async def clear_afk_replies():
+        async with state_lock:
+            replies = dict(afk_messages)
+            afk_messages.clear()
+
+        async def delete_chat_replies(chat_id, message_ids):
+            try:
+                await client.delete_messages(chat_id, message_ids)
+            except Exception:
+                # The message may already be gone, or the chat may no longer permit deletion.
+                pass
+
+        await asyncio.gather(
+            *(
+                delete_chat_replies(chat_id, message_ids)
+                for chat_id, message_ids in replies.items()
+                if message_ids
+            ),
+            return_exceptions=True,
+        )
+
     async def disable_afk():
         nonlocal afk_active, last_active
         async with state_lock:
             last_active = time.time()
             afk_active = False
             first_reply_users.clear()
+        await clear_afk_replies()
 
     client.azura_enable_afk = enable_afk
     client.azura_disable_afk = disable_afk
@@ -141,11 +163,10 @@ def setup(client):
             if event.id in internal_message_ids:
                 internal_message_ids.discard(event.id)
                 return
-            if not afk_active or internal_send_count or text.startswith((".afk", ".ai", ".chat", ".azura", ".aistatus", ".aiclear")):
+            if not afk_active or internal_send_count or text.lower().startswith(("azura", ".afk", ".ai", ".chat", ".azura", ".aistatus", ".aiclear")):
                 return
-            afk_active = False
-            first_reply_users.clear()
 
+        await disable_afk()
         await event.reply("🟢 AFK disabled.")
 
     @client.on(events.NewMessage(incoming=True))

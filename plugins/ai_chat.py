@@ -40,7 +40,7 @@ def setup(client):
             histories[chat_id] = histories[chat_id][-config.AI_MEMORY_LIMIT :]
             return reply
 
-    async def run_owner_action(query):
+    async def run_owner_action(query, event):
         normalized = re.sub(r"\s+", " ", query.lower()).strip()
         match = re.fullmatch(r"(?:azura )?(?:start |enable )?afk(?: (.*))?", normalized)
         if match:
@@ -49,6 +49,15 @@ def setup(client):
                 return "AFK control is unavailable right now."
             await enable(match.group(1) or "Away")
             return "🌙 AFK mode is on. Main aapki taraf se politely reply karungi."
+        if normalized in {
+            "azura intro do", "intro do", "azura do intro", "do intro",
+            "azura show intro", "show intro",
+        }:
+            show_intro = getattr(client, "azura_show_intro", None)
+            if show_intro is None:
+                return "Intro control is unavailable right now."
+            await show_intro(event)
+            return "__handled__"
         if normalized in {"azura stop afk", "stop afk", "disable afk"}:
             disable = getattr(client, "azura_disable_afk", None)
             if disable is None:
@@ -68,9 +77,10 @@ def setup(client):
             await event.edit("Usage: `.ai <message>` or reply to a message with `.ai`.")
             return
 
-        action_result = await run_owner_action(query)
+        action_result = await run_owner_action(query, event)
         if action_result:
-            await event.edit(action_result)
+            if action_result != "__handled__":
+                await event.edit(action_result)
             return
 
         await event.edit("🌙 Soch rahi hoon…")
@@ -80,6 +90,29 @@ def setup(client):
             await event.edit("🌙 Abhi AI services busy hain. Thodi der baad try kijiye.")
             return
         await event.edit(reply)
+
+    @client.on(events.NewMessage(outgoing=True))
+    async def owner_wake_word(event):
+        text = (event.raw_text or "").strip()
+        if not text.lower().startswith("azura"):
+            return
+        query = text[5:].lstrip(" ,:.-")
+        if not query:
+            await event.reply("Ji Aman, main yahin hoon 🌙")
+            return
+
+        action_result = await run_owner_action(query, event)
+        if action_result:
+            if action_result != "__handled__":
+                await event.reply(action_result)
+            return
+
+        try:
+            reply = await generate_reply(event.chat_id, query)
+        except RuntimeError:
+            await event.reply("🌙 Abhi AI services busy hain. Thodi der baad try kijiye.")
+            return
+        await event.reply(reply)
 
     @client.on(events.NewMessage(incoming=True))
     async def dm_azura_mention(event):
