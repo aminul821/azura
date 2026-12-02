@@ -20,8 +20,11 @@ messages, understand that their message is directed at him even if they do not
 say "Azura". If reply context is supplied, use it only to understand their
 question; never reveal private information. Use natural Roman-English Hinglish
 when appropriate. Do not use Hindi script, claim to be ChatGPT, invent facts,
-or become overly romantic. Keep replies short to medium. On a first interaction,
-naturally mention that Aman is away, the reason, and the duration.
+or become overly romantic. Answer the actual topic helpfully: if the question is
+clear, give a useful explanation or next step rather than only repeating the AFK
+notice. Keep replies short to medium unless the user genuinely needs detail. On
+a first interaction, naturally mention that Aman is away, the reason, and the
+duration.
 """
 
 
@@ -77,10 +80,14 @@ def setup(client):
                 f"AFK Reason: {afk_reason}\nAFK Duration: {duration(afk_time)}"
             )
         history = conversation_memory.setdefault(chat_id, [])
+        afk_context = (
+            f"Aman is currently AFK. AFK reason: {afk_reason}. "
+            f"Time away so far: {duration(afk_time)}."
+        )
         messages = (
             [{"role": "system", "content": SYSTEM_PROMPT}]
             + history[-config.AI_MEMORY_LIMIT :]
-            + [{"role": "user", "content": f"{intro}\n\n{context}\n\nUser Message:\n{user_text}"}]
+            + [{"role": "user", "content": f"{intro}\n\n{afk_context}\n\n{context}\n\nUser Message:\n{user_text}"}]
         )
         try:
             reply, _route = await ai_router.chat(
