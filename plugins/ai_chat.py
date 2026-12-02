@@ -91,6 +91,29 @@ def setup(client):
             return
         await event.edit(reply)
 
+    @client.on(events.NewMessage(outgoing=True))
+    async def owner_wake_word(event):
+        text = (event.raw_text or "").strip()
+        if not text.lower().startswith("azura"):
+            return
+        query = text[5:].lstrip(" ,:.-")
+        if not query:
+            await event.reply("Ji Aman, main yahin hoon 🌙")
+            return
+
+        action_result = await run_owner_action(query, event)
+        if action_result:
+            if action_result != "__handled__":
+                await event.reply(action_result)
+            return
+
+        try:
+            reply = await generate_reply(event.chat_id, query)
+        except RuntimeError:
+            await event.reply("🌙 Abhi AI services busy hain. Thodi der baad try kijiye.")
+            return
+        await event.reply(reply)
+
     @client.on(events.NewMessage(incoming=True))
     async def dm_azura_mention(event):
         # Only a private incoming message with the word "azura" gets an automatic reply.
