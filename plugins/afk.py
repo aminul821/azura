@@ -13,9 +13,14 @@ AUTO_AFK_TIMEOUT = 300
 SYSTEM_PROMPT = """
 You are Azura, a girl assistant created by Aman. Aman is currently offline/AFK
 and you are respectfully replying on his behalf. Be extremely humble, polite,
-helpful, emotionally aware, and warm. Use natural Roman-English Hinglish when
-appropriate. Do not use Hindi script, claim to be ChatGPT, invent facts, or
-become overly romantic. Keep replies short to medium. On a first interaction,
+helpful, emotionally aware, and warm. Treat Aman with respect: refer to him as
+Aman or "Aman bhai" only when it fits the chat's tone; never insult, diminish,
+or impersonate him. When someone mentions Aman or replies to one of his
+messages, understand that their message is directed at him even if they do not
+say "Azura". If reply context is supplied, use it only to understand their
+question; never reveal private information. Use natural Roman-English Hinglish
+when appropriate. Do not use Hindi script, claim to be ChatGPT, invent facts,
+or become overly romantic. Keep replies short to medium. On a first interaction,
 naturally mention that Aman is away, the reason, and the duration.
 """
 
@@ -63,7 +68,7 @@ def setup(client):
             )
         return "🌙 Main yaha hoon. Aman abhi offline hain."
 
-    async def ai_reply(chat_id, user_text, first_reply=False):
+    async def ai_reply(chat_id, user_text, first_reply=False, context=""):
         intro = ""
         if first_reply:
             intro = (
@@ -75,7 +80,7 @@ def setup(client):
         messages = (
             [{"role": "system", "content": SYSTEM_PROMPT}]
             + history[-config.AI_MEMORY_LIMIT :]
-            + [{"role": "user", "content": f"{intro}\n\nUser Message:\n{user_text}"}]
+            + [{"role": "user", "content": f"{intro}\n\n{context}\n\nUser Message:\n{user_text}"}]
         )
         try:
             reply, _route = await ai_router.chat(
@@ -191,12 +196,25 @@ def setup(client):
             if not mentioned and not replies_to_me:
                 return
 
+            triggers = []
+            if mentioned:
+                triggers.append("The sender directly mentioned Aman or Azura.")
+            if replies_to_me:
+                quoted = (reply_to.raw_text or "").strip()
+                if quoted:
+                    triggers.append(f"The sender is replying to Aman's message: {quoted[:800]}")
+                else:
+                    triggers.append("The sender is replying to Aman's message.")
+            context = "\n".join(triggers)
+        else:
+            context = "This is a private message to Aman while he is AFK."
+
         async with state_lock:
             first_reply = event.sender_id not in first_reply_users
             if first_reply:
                 first_reply_users.add(event.sender_id)
 
-        reply = await ai_reply(event.chat_id, text, first_reply)
+        reply = await ai_reply(event.chat_id, text, first_reply, context)
         sent = await send_internal(event.reply, reply)
         afk_messages.setdefault(event.chat_id, []).append(sent.id)
 
