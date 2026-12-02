@@ -7,6 +7,7 @@ from telethon import TelegramClient
 import config
 from accounts import ACCOUNTS
 from loader import load_plugins
+from azura_core.ai_router import ai_router
 from session_login import register_session_commands
 
 logging.basicConfig(
@@ -89,6 +90,7 @@ async def main():
         # GetStateRequest and fails for their not-yet-authorized auth keys.
         await bot.run_until_disconnected()
     finally:
+        await ai_router.close()
         active_clients = [bot, *clients]
         await asyncio.gather(
             *(client.disconnect() for client in active_clients),

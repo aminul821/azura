@@ -2,25 +2,21 @@ import asyncio
 import time
 from datetime import datetime
 
-from openai import OpenAI
 from telethon import events
 
-from config import GROQ_API_KEY
+import config
+from azura_core.ai_router import ai_router
 
 
-GROQ_KEYS = [GROQ_API_KEY] if GROQ_API_KEY else []
-MODELS = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]
-BASE_URL = "https://api.groq.com/openai/v1"
 AUTO_AFK_TIMEOUT = 300
 
 SYSTEM_PROMPT = """
-You are Azura, Aman's intelligent AI assistant. Aman is currently offline/AFK
-and you are temporarily handling conversations while he is away.
-
-Use natural, polite Roman-English Hinglish. Keep replies short to medium,
-warm and conversational. Do not use Hindi script, claim to be ChatGPT, invent
-facts, or become overly romantic. On a first interaction, naturally mention
-that Aman is away, the reason and the duration.
+You are Azura, a girl assistant created by Aman. Aman is currently offline/AFK
+and you are respectfully replying on his behalf. Be extremely humble, polite,
+helpful, emotionally aware, and warm. Use natural Roman-English Hinglish when
+appropriate. Do not use Hindi script, claim to be ChatGPT, invent facts, or
+become overly romantic. Keep replies short to medium. On a first interaction,
+naturally mention that Aman is away, the reason, and the duration.
 """
 
 
@@ -31,20 +27,6 @@ def duration(afk_time):
     return f"{minutes // 60:02d}:{minutes % 60:02d}"
 
 
-def generate_completion(api_key, model, prompt):
-    client = OpenAI(base_url=BASE_URL, api_key=api_key)
-    response = client.chat.completions.create(
-        model=model,
-        messages=[
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": prompt},
-        ],
-        temperature=0.45,
-        max_tokens=140,
-    )
-    return response.choices[0].message.content
-
-
 def setup(client):
     # Every authorized user account receives an independent AFK state.
     afk_active = False
@@ -53,7 +35,7 @@ def setup(client):
     last_active = time.time()
     first_reply_users = set()
     afk_messages = {}
-    current_api = 0
+    conversation_memory = {}
     internal_send_count = 0
     internal_message_ids = set()
     state_lock = asyncio.Lock()
@@ -81,11 +63,7 @@ def setup(client):
             )
         return "🌙 Main yaha hoon. Aman abhi offline hain."
 
-    async def ai_reply(user_text, first_reply=False):
-        nonlocal current_api
-        if not GROQ_KEYS:
-            return fallback(first_reply)
-
+    async def ai_reply(chat_id, user_text, first_reply=False):
         intro = ""
         if first_reply:
             intro = (
@@ -93,29 +71,25 @@ def setup(client):
                 "Mention that he is away, the reason, and duration naturally.\n"
                 f"AFK Reason: {afk_reason}\nAFK Duration: {duration(afk_time)}"
             )
-        prompt = f"{intro}\n\nUser Message:\n{user_text}\n\nGenerate a natural reply."
+        history = conversation_memory.setdefault(chat_id, [])
+        messages = (
+            [{"role": "system", "content": SYSTEM_PROMPT}]
+            + history[-config.AI_MEMORY_LIMIT :]
+            + [{"role": "user", "content": f"{intro}\n\nUser Message:\n{user_text}"}]
+        )
+        try:
+            reply, _route = await ai_router.chat(
+                messages, temperature=0.45, max_tokens=140
+            )
+        except RuntimeError:
+            return fallback(first_reply)
 
-        for offset in range(len(GROQ_KEYS)):
-            api_index = (current_api + offset) % len(GROQ_KEYS)
-            for model in MODELS:
-                try:
-                    # The OpenAI-compatible client is synchronous, so keep it off
-                    # Telethon's event loop.
-                    reply = await asyncio.to_thread(
-                        generate_completion, GROQ_KEYS[api_index], model, prompt
-                    )
-                except Exception:
-                    continue
-
-                if not reply:
-                    continue
-                reply = reply.strip()
-                if any("\u0900" <= char <= "\u097F" for char in reply):
-                    continue
-                current_api = api_index
-                return reply
-
-        return fallback(first_reply)
+        history.extend([
+            {"role": "user", "content": user_text},
+            {"role": "assistant", "content": reply},
+        ])
+        conversation_memory[chat_id] = history[-config.AI_MEMORY_LIMIT :]
+        return reply
 
     async def auto_afk():
         nonlocal afk_active, afk_reason, afk_time
@@ -129,15 +103,29 @@ def setup(client):
                 afk_time = datetime.now()
                 first_reply_users.clear()
 
-    @client.on(events.NewMessage(outgoing=True, pattern=r"\.afk(?:\s+(.*))?"))
-    async def afk_on(event):
+    async def enable_afk(reason):
         nonlocal afk_active, afk_reason, afk_time, last_active
         async with state_lock:
             last_active = time.time()
             afk_active = True
-            afk_reason = event.pattern_match.group(1) or "Away"
+            afk_reason = reason or "Away"
             afk_time = datetime.now()
             first_reply_users.clear()
+
+    async def disable_afk():
+        nonlocal afk_active, last_active
+        async with state_lock:
+            last_active = time.time()
+            afk_active = False
+            first_reply_users.clear()
+
+    client.azura_enable_afk = enable_afk
+    client.azura_disable_afk = disable_afk
+
+    @client.on(events.NewMessage(outgoing=True, pattern=r"\.afk(?:\s+(.*))?"))
+    async def afk_on(event):
+        nonlocal afk_active, afk_reason, afk_time, last_active
+        await enable_afk(event.pattern_match.group(1) or "Away")
 
         await send_internal(
             event.reply,
@@ -153,7 +141,7 @@ def setup(client):
             if event.id in internal_message_ids:
                 internal_message_ids.discard(event.id)
                 return
-            if not afk_active or internal_send_count or text.startswith(".afk"):
+            if not afk_active or internal_send_count or text.startswith((".afk", ".ai", ".chat", ".azura", ".aistatus", ".aiclear")):
                 return
             afk_active = False
             first_reply_users.clear()
@@ -171,6 +159,9 @@ def setup(client):
             if not afk_active:
                 return
 
+        if event.is_private and getattr(client, "azura_ai_dm_trigger", False) and "azura" in text.lower():
+            return
+
         if not event.is_private:
             me = await client.get_me()
             reply_to = await event.get_reply_message() if event.is_reply else None
@@ -184,7 +175,7 @@ def setup(client):
             if first_reply:
                 first_reply_users.add(event.sender_id)
 
-        reply = await ai_reply(text, first_reply)
+        reply = await ai_reply(event.chat_id, text, first_reply)
         sent = await send_internal(event.reply, reply)
         afk_messages.setdefault(event.chat_id, []).append(sent.id)
 
