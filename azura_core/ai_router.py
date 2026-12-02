@@ -33,7 +33,7 @@ class AzuraProviderRouter:
         self._add_openai_routes()
 
     def _add(self, name, group, model, api_key, base_url):
-        if api_key and model:
+        if api_key and model and base_url:
             self.routes.append(
                 ProviderRoute(
                     name=name,
