@@ -21,6 +21,24 @@ fallbacks. Do not claim actions were performed unless they were actually complet
 def setup(client):
     histories = defaultdict(list)
     locks = defaultdict(asyncio.Lock)
+    # Lets AFK defer private messages that explicitly call Azura to this plugin.
+    client.azura_ai_dm_trigger = True
+
+    async def generate_reply(chat_id, query):
+        async with locks[chat_id]:
+            history = histories[chat_id]
+            messages = (
+                [{"role": "system", "content": SYSTEM_PROMPT}]
+                + history[-config.AI_MEMORY_LIMIT :]
+                + [{"role": "user", "content": query}]
+            )
+            reply, _route = await ai_router.chat(messages)
+            histories[chat_id].extend([
+                {"role": "user", "content": query},
+                {"role": "assistant", "content": reply},
+            ])
+            histories[chat_id] = histories[chat_id][-config.AI_MEMORY_LIMIT :]
+            return reply
 
     async def run_owner_action(query):
         normalized = re.sub(r"\s+", " ", query.lower()).strip()
@@ -56,25 +74,29 @@ def setup(client):
             return
 
         await event.edit("🌙 Soch rahi hoon…")
-        chat_id = event.chat_id
-        async with locks[chat_id]:
-            history = histories[chat_id]
-            messages = (
-                [{"role": "system", "content": SYSTEM_PROMPT}]
-                + history[-config.AI_MEMORY_LIMIT :]
-                + [{"role": "user", "content": query}]
-            )
-            try:
-                reply, _route = await ai_router.chat(messages)
-            except RuntimeError:
-                await event.edit("🌙 Abhi AI services busy hain. Thodi der baad try kijiye.")
-                return
-            history.extend([
-                {"role": "user", "content": query},
-                {"role": "assistant", "content": reply},
-            ])
-            histories[chat_id] = history[-config.AI_MEMORY_LIMIT :]
+        try:
+            reply = await generate_reply(event.chat_id, query)
+        except RuntimeError:
+            await event.edit("🌙 Abhi AI services busy hain. Thodi der baad try kijiye.")
+            return
         await event.edit(reply)
+
+    @client.on(events.NewMessage(incoming=True))
+    async def dm_azura_mention(event):
+        # Only a private incoming message with the word "azura" gets an automatic reply.
+        if not event.is_private:
+            return
+        text = (event.raw_text or "").strip()
+        if not text or "azura" not in text.lower():
+            return
+        sender = await event.get_sender()
+        if getattr(sender, "bot", False) or getattr(sender, "is_self", False):
+            return
+        try:
+            reply = await generate_reply(event.chat_id, text)
+        except RuntimeError:
+            return
+        await event.reply(reply)
 
     @client.on(events.NewMessage(outgoing=True, pattern=r"^\.aiclear$"))
     async def clear_memory(event):
