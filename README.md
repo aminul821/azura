@@ -42,11 +42,21 @@ Optional API keys enable integrations:
 ```dotenv
 NEWS_API_KEY=
 GROQ_API_KEY=
+GROQ_PRIMARY_MODEL=llama-3.3-70b-versatile
+GROQ_FAST_MODEL=llama-3.1-8b-instant
+GEMINI_API_KEY=
+GEMINI_MODEL=
+OPENROUTER_API_KEY=
+OPENROUTER_MODEL=openrouter/free
 GENIUS_TOKEN=
 ```
 
-News falls back to public RSS feeds without `NEWS_API_KEY`. AFK replies use a
-built-in response without `GROQ_API_KEY`. `.lyrics` needs `GENIUS_TOKEN`.
+News falls back to public RSS feeds without `NEWS_API_KEY`. AI routes through
+Groq first, then optional Gemini and OpenRouter providers; configure only the
+providers you intend to use. The same short, in-memory conversation history and
+Azura personality are passed to every provider, so model fallback does not reset
+the current conversation. AFK replies use a built-in response if no AI provider
+is available. `.lyrics` needs `GENIUS_TOKEN`.
 `.song` needs FFmpeg, which is included in the Docker image.
 
 `MAX_PM_WARN` sets the initial PM warning limit (default `3`). The owner can
@@ -271,7 +281,7 @@ group permissions.
 | Ping and health | `.ping`, `.health`, `.uptime` |
 | User info | `.id`, `.whois`, `.profile`, `.info`, `.uname`; reply to a user or pass a username/ID where supported |
 | News | `.news [topic]` lists headlines; `.news 3` opens item 3 from your latest list |
-| Research and translation | `.ask <question>`, `.askh <question>`; `.tr <language-code> <text>`, `.tr help`, or reply to a message with `.tr <code>` |
+| AI chat | `.ai <message>`, `.chat <message>`, or `.azura <message>`; `.aiclear`; `.aistatus`; `.ai start afk [reason]`; `.ai stop afk`; `.ai azura intro do`; private DMs containing “azura” receive an AI reply |\n| Research and translation | `.ask <question>`, `.askh <question>`; `.tr <language-code> <text>`, `.tr help`, or reply to a message with `.tr <code>` |
 | Music and media | `.song <name>`, `.lyrics <name>`, reply to media with `.tg` to create a public Telegram link |
 | Media automation | Incoming YouTube/Instagram links in private chats are downloaded and returned |
 | Ping/PM media | `.addping <Telegram post link>`, `.adddm <Telegram post link>`, or reply to a GIF/image with `.addpinpic` to set both |
