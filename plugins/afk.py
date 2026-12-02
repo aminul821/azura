@@ -141,7 +141,7 @@ def setup(client):
             if event.id in internal_message_ids:
                 internal_message_ids.discard(event.id)
                 return
-            if not afk_active or internal_send_count or text.startswith((".afk", ".ai", ".chat", ".azura", ".aistatus", ".aiclear")):
+            if not afk_active or internal_send_count or text.lower().startswith(("azura", ".afk", ".ai", ".chat", ".azura", ".aistatus", ".aiclear")):
                 return
             afk_active = False
             first_reply_users.clear()
