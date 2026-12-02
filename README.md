@@ -281,7 +281,7 @@ group permissions.
 | Ping and health | `.ping`, `.health`, `.uptime` |
 | User info | `.id`, `.whois`, `.profile`, `.info`, `.uname`; reply to a user or pass a username/ID where supported |
 | News | `.news [topic]` lists headlines; `.news 3` opens item 3 from your latest list |
-| AI chat | `.ai <message>`, `.chat <message>`, or `.azura <message>`; `.aiclear`; `.aistatus`; `.ai start afk [reason]`; `.ai stop afk` |\n| Research and translation | `.ask <question>`, `.askh <question>`; `.tr <language-code> <text>`, `.tr help`, or reply to a message with `.tr <code>` |
+| AI chat | `.ai <message>`, `.chat <message>`, or `.azura <message>`; `.aiclear`; `.aistatus`; `.ai start afk [reason]`; `.ai stop afk`; private DMs containing “azura” receive an AI reply |\n| Research and translation | `.ask <question>`, `.askh <question>`; `.tr <language-code> <text>`, `.tr help`, or reply to a message with `.tr <code>` |
 | Music and media | `.song <name>`, `.lyrics <name>`, reply to media with `.tg` to create a public Telegram link |
 | Media automation | Incoming YouTube/Instagram links in private chats are downloaded and returned |
 | Ping/PM media | `.addping <Telegram post link>`, `.adddm <Telegram post link>` |
