@@ -33,11 +33,23 @@ def setup(client, bot=None):
         await event.edit("📌 Saving media for ping and PM permit…")
         temp_dir = Path(tempfile.mkdtemp(prefix="azura-pinpic-"))
         try:
-            local_file = await client.download_media(replied, file=str(temp_dir / "media"))
+            extension = getattr(replied.file, "ext", None) or ""
+            local_file = await client.download_media(
+                replied, file=str(temp_dir / f"media{extension}")
+            )
             if not local_file:
                 raise RuntimeError("Telegram did not return a downloaded media path")
 
-            stored = await bot.send_file(config.TG_STORAGE_CHANNEL, local_file)
+            # Keep Telegram\'s animated-media attributes so GIFs remain inline media,
+            # rather than being converted into generic file attachments.
+            send_options = {"force_document": False}
+            if getattr(replied, "document", None):
+                send_options["attributes"] = replied.document.attributes
+            if getattr(replied, "video", False):
+                send_options["supports_streaming"] = True
+            stored = await bot.send_file(
+                config.TG_STORAGE_CHANNEL, local_file, **send_options
+            )
             source = f"https://t.me/{config.TG_STORAGE_CHANNEL}/{stored.id}"
             set_gif("ping", source)
             set_gif("pm", source)
