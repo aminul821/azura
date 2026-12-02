@@ -1,4 +1,5 @@
 from telethon import events
+from config import OWNER_ID
 import random
 import json
 import os
@@ -139,7 +140,7 @@ def setup(client):
         # -----------------
         # AMAN (TESTING)
         # -----------------
-        if text == ".aman":
+        if text == ".aman" and uid == OWNER_ID:
             msg = await event.reply(prefix + " " + random.choice(AMAN_MSGS))
             asyncio.create_task(auto_delete(msg))
             return
@@ -161,7 +162,7 @@ def setup(client):
         # -----------------
         # SET MOOD
         # -----------------
-        if text.startswith(".mood "):
+        if text.startswith(".mood ") and uid == OWNER_ID:
             mood = text.split(" ", 1)[1].strip()
             save_mood(mood)
             msg = await event.reply(f"{prefix} Mood set to **{mood}**")
