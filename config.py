@@ -29,7 +29,20 @@ SESSION_NAMES = os.getenv("SESSION_NAMES", "main,alt")
 NEWS_API_KEY = os.getenv("NEWS_API_KEY", "").strip()
 GENIUS_TOKEN = os.getenv("GENIUS_TOKEN", "").strip()
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
+GROQ_PRIMARY_MODEL = os.getenv("GROQ_PRIMARY_MODEL", "llama-3.3-70b-versatile").strip()
+GROQ_FAST_MODEL = os.getenv("GROQ_FAST_MODEL", "llama-3.1-8b-instant").strip()
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+GEMINI_BASE_URL = os.getenv(
+    "GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/"
+).strip()
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "").strip()
+OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "").strip()
+OPENROUTER_BASE_URL = os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1").strip()
+OPENROUTER_MODEL = os.getenv("OPENROUTER_MODEL", "openrouter/free").strip()
+FALLBACK_PROVIDER_NAME = os.getenv("FALLBACK_PROVIDER_NAME", "Fallback").strip()
+FALLBACK_BASE_URL = os.getenv("FALLBACK_BASE_URL", "").strip()
+FALLBACK_API_KEY = os.getenv("FALLBACK_API_KEY", "").strip()
+FALLBACK_MODEL = os.getenv("FALLBACK_MODEL", "").strip()
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
 HF_API_KEY = os.getenv("HF_API_KEY", "").strip()
 
@@ -50,6 +63,8 @@ PM_GIF_KEY = "pm"
 AFK_SPECIAL_USERS = {}
 AI_COOLDOWN = _int_setting("AI_COOLDOWN", 20)
 AI_MEMORY_LIMIT = _int_setting("AI_MEMORY_LIMIT", 12)
+AI_REQUEST_TIMEOUT = _int_setting("AI_REQUEST_TIMEOUT", 25)
+AI_SHORT_RETRY_SECONDS = _int_setting("AI_SHORT_RETRY_SECONDS", 10)
 
 
 def validate_configuration():
