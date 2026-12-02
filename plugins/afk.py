@@ -159,6 +159,9 @@ def setup(client):
             if not afk_active:
                 return
 
+        if event.is_private and getattr(client, "azura_ai_dm_trigger", False) and "azura" in text.lower():
+            return
+
         if not event.is_private:
             me = await client.get_me()
             reply_to = await event.get_reply_message() if event.is_reply else None
