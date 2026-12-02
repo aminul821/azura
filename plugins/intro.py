@@ -20,8 +20,7 @@ def load_special_users():
 
 def setup(client):
 
-    @client.on(events.NewMessage(outgoing=True, pattern=r"\.intro$"))
-    async def intro_handler(event):
+    async def show_intro(event):
 
         me = await client.get_me()
         bot_name = me.first_name or "Azura"
@@ -72,3 +71,9 @@ def setup(client):
                 )
 
         await event.edit(text)
+
+    client.azura_show_intro = show_intro
+
+    @client.on(events.NewMessage(outgoing=True, pattern=r"\\.intro$"))
+    async def intro_handler(event):
+        await show_intro(event)
