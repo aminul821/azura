@@ -55,6 +55,7 @@ def setup(client):
     afk_messages = {}
     current_api = 0
     internal_send_count = 0
+    internal_message_ids = set()
     state_lock = asyncio.Lock()
 
     async def send_internal(send, *args, **kwargs):
@@ -62,7 +63,10 @@ def setup(client):
         async with state_lock:
             internal_send_count += 1
         try:
-            return await send(*args, **kwargs)
+            message = await send(*args, **kwargs)
+            async with state_lock:
+                internal_message_ids.add(message.id)
+            return message
         finally:
             async with state_lock:
                 internal_send_count -= 1
@@ -146,6 +150,9 @@ def setup(client):
         text = event.raw_text or ""
         async with state_lock:
             last_active = time.time()
+            if event.id in internal_message_ids:
+                internal_message_ids.discard(event.id)
+                return
             if not afk_active or internal_send_count or text.startswith(".afk"):
                 return
             afk_active = False
