@@ -5,7 +5,9 @@ import time
 from dataclasses import dataclass
 
 from openai import (
+    APIConnectionError,
     APIStatusError,
+    APITimeoutError,
     AsyncOpenAI,
     AuthenticationError,
     RateLimitError,
@@ -122,8 +124,21 @@ class AzuraProviderRouter:
                         await asyncio.sleep(1.0 + random.uniform(0, 1.0))
                         continue
                     break
-                except (asyncio.TimeoutError, OSError) as error:
+                except (
+                    APIConnectionError,
+                    APITimeoutError,
+                    asyncio.TimeoutError,
+                    OSError,
+                ) as error:
+                    # A provider may wrap a socket/TLS timeout in its own error
+                    # class. Briefly skip this provider group so another model or
+                    # provider gets a chance, rather than letting the plugin crash.
                     last_error = error
+                    await self._cooldown_group(
+                        route,
+                        config.AI_SHORT_RETRY_SECONDS,
+                        "connection timed out",
+                    )
                     break
         raise RuntimeError("No configured AI provider is currently available") from last_error
 
