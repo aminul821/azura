@@ -1,23 +1,43 @@
+import asyncio
 import os
-import yt_dlp
-import lyricsgenius
+import shutil
+import tempfile
+from pathlib import Path
 
+import lyricsgenius
+import yt_dlp
 from telethon import events
 from telethon.tl.types import DocumentAttributeAudio
 
 from config import ASSISTANT_NAME, GENIUS_TOKEN
 
 
-DOWNLOAD_DIR = "downloads"
-SANGMATA_SAFE = True  # just for consistency
+def download_song(query, download_dir):
+    options = {
+        "format": "bestaudio/best",
+        "outtmpl": str(Path(download_dir) / "%(title)s.%(ext)s"),
+        "quiet": True,
+        "postprocessors": [
+            {
+                "key": "FFmpegExtractAudio",
+                "preferredcodec": "mp3",
+                "preferredquality": "192",
+            }
+        ],
+    }
+    with yt_dlp.YoutubeDL(options) as ydl:
+        result = ydl.extract_info(f"ytsearch1:{query}", download=True)
+        entries = result.get("entries") or []
+        if not entries or entries[0] is None:
+            raise RuntimeError("No matching song found")
+        info = entries[0]
+        path = Path(ydl.prepare_filename(info)).with_suffix(".mp3")
+    if not path.exists():
+        raise RuntimeError("Download output was not created")
+    return info, path
 
 
-# =====================
-# SETUP
-# =====================
 def setup(client):
-
-    # ---------- Genius ----------
     genius = (
         lyricsgenius.Genius(
             GENIUS_TOKEN,
@@ -29,9 +49,6 @@ def setup(client):
         else None
     )
 
-    # =====================
-    # .song
-    # =====================
     @client.on(events.NewMessage(outgoing=True, pattern=r"\.song(?: |$)(.*)"))
     async def song_cmd(event):
         query = event.pattern_match.group(1).strip()
@@ -40,68 +57,44 @@ def setup(client):
             return
 
         await event.edit("🎵 **Searching & downloading…**")
-        os.makedirs(DOWNLOAD_DIR, exist_ok=True)
-
-        ydl_opts = {
-            "format": "bestaudio/best",
-            "outtmpl": f"{DOWNLOAD_DIR}/%(title)s.%(ext)s",
-            "quiet": True,
-            "postprocessors": [{
-                "key": "FFmpegExtractAudio",
-                "preferredcodec": "mp3",
-                "preferredquality": "192",
-            }],
-        }
-
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            info = ydl.extract_info(f"ytsearch1:{query}", download=True)
-            info = info["entries"][0]
-            real_path = ydl.prepare_filename(info)
-            real_path = os.path.splitext(real_path)[0] + ".mp3"
-
-        if not os.path.exists(real_path):
+        download_dir = Path(tempfile.mkdtemp(prefix="azura-song-"))
+        try:
+            info, path = await asyncio.to_thread(download_song, query, download_dir)
+            await event.delete()
+            await client.send_file(
+                event.chat_id,
+                str(path),
+                caption=(
+                    f"🎧 **{info.get('title', 'Unknown')}**\n"
+                    f"⏱ Duration: {info.get('duration_string', 'N/A')}\n\n"
+                    f"✨ Powered by **{ASSISTANT_NAME}**"
+                ),
+                attributes=[
+                    DocumentAttributeAudio(
+                        duration=info.get("duration", 0),
+                        title=info.get("title", "Unknown"),
+                        performer=info.get("uploader", "Unknown"),
+                    )
+                ],
+            )
+        except Exception:
             await event.edit("❌ Download failed.")
-            return
+        finally:
+            shutil.rmtree(download_dir, ignore_errors=True)
 
-        await event.delete()
-
-        await client.send_file(
-            event.chat_id,
-            real_path,
-            caption=(
-                f"🎧 **{info.get('title', 'Unknown')}**\n"
-                f"⏱ Duration: {info.get('duration_string', 'N/A')}\n\n"
-                f"✨ Powered by **{ASSISTANT_NAME}**"
-            ),
-            attributes=[
-                DocumentAttributeAudio(
-                    duration=info.get("duration", 0),
-                    title=info.get("title", "Unknown"),
-                    performer=info.get("uploader", "Unknown"),
-                )
-            ]
-        )
-
-        os.remove(real_path)
-
-    # =====================
-    # .lyrics
-    # =====================
     @client.on(events.NewMessage(outgoing=True, pattern=r"\.lyrics(?: |$)(.*)"))
     async def lyrics_cmd(event):
         query = event.pattern_match.group(1).strip()
         if not query:
             await event.edit("❌ Usage: `.lyrics <song name>`")
             return
-
         if genius is None:
             await event.edit("❌ Set GENIUS_TOKEN to enable lyrics lookup.")
             return
 
         await event.edit("📜 **Fetching lyrics…**")
-
         try:
-            song = genius.search_song(query)
+            song = await asyncio.to_thread(genius.search_song, query)
         except Exception:
             await event.edit("❌ Lyrics service unavailable.")
             return
@@ -112,14 +105,25 @@ def setup(client):
 
         lyrics = song.lyrics.strip()
         footer = f"\n\n✨ Powered by **{ASSISTANT_NAME}**"
-
-        if len(lyrics) > 4000:
-            file = f"{query}_lyrics.txt"
-            with open(file, "w", encoding="utf-8") as f:
-                f.write(lyrics + footer)
-
-            await event.delete()
-            await client.send_file(event.chat_id, file, caption="📜 Lyrics")
-            os.remove(file)
-        else:
+        if len(lyrics) <= 4000:
             await event.edit(f"📜 **Lyrics – {song.title}**\n\n{lyrics}{footer}")
+            return
+
+        file_path = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="w",
+                encoding="utf-8",
+                suffix="_lyrics.txt",
+                delete=False,
+            ) as file:
+                file.write(lyrics + footer)
+                file_path = file.name
+            await event.delete()
+            await client.send_file(event.chat_id, file_path, caption="📜 Lyrics")
+        finally:
+            if file_path:
+                try:
+                    os.remove(file_path)
+                except FileNotFoundError:
+                    pass
