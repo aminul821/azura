@@ -74,6 +74,6 @@ def setup(client):
 
     client.azura_show_intro = show_intro
 
-    @client.on(events.NewMessage(outgoing=True, pattern=r"\\.intro$"))
+    @client.on(events.NewMessage(outgoing=True, pattern=r"\.intro$"))
     async def intro_handler(event):
         await show_intro(event)
