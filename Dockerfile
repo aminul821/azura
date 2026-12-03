@@ -13,7 +13,7 @@ RUN apt-get update \
 
 WORKDIR /app
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt \
+RUN pip install --disable-pip-version-check --no-cache-dir --retries 10 --timeout 120 -r requirements.txt \
     && python -m nltk.downloader -d "${NLTK_DATA}" punkt punkt_tab \
     && chmod -R a+rX "${NLTK_DATA}"
 
