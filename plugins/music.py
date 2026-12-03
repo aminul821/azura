@@ -9,7 +9,7 @@ import yt_dlp
 from telethon import events
 from telethon.tl.types import DocumentAttributeAudio
 
-from config import ASSISTANT_NAME, GENIUS_TOKEN
+from config import ASSISTANT_NAME, GENIUS_TOKEN, YT_DLP_COOKIES_FILE
 
 
 def download_song(query, download_dir):
@@ -17,6 +17,8 @@ def download_song(query, download_dir):
         "format": "bestaudio/best",
         "outtmpl": str(Path(download_dir) / "%(title)s.%(ext)s"),
         "quiet": True,
+        "js_runtimes": {"deno": {}},
+        "remote_components": ["ejs:github"],
         "postprocessors": [
             {
                 "key": "FFmpegExtractAudio",
@@ -25,6 +27,8 @@ def download_song(query, download_dir):
             }
         ],
     }
+    if YT_DLP_COOKIES_FILE and Path(YT_DLP_COOKIES_FILE).is_file():
+        options["cookiefile"] = YT_DLP_COOKIES_FILE
     with yt_dlp.YoutubeDL(options) as ydl:
         result = ydl.extract_info(f"ytsearch1:{query}", download=True)
         entries = result.get("entries") or []
@@ -105,8 +109,9 @@ def setup(client):
 
         lyrics = song.lyrics.strip()
         footer = f"\n\n✨ Powered by **{ASSISTANT_NAME}**"
-        if len(lyrics) <= 4000:
-            await event.edit(f"📜 **Lyrics – {song.title}**\n\n{lyrics}{footer}")
+        message = f"📜 **Lyrics – {song.title}**\n\n{lyrics}{footer}"
+        if len(message) <= 4096:
+            await event.edit(message)
             return
 
         file_path = None
