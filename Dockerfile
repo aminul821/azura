@@ -14,7 +14,9 @@ RUN apt-get update \
 
 WORKDIR /app
 COPY requirements.txt .
-RUN pip install --disable-pip-version-check --no-cache-dir --retries 10 --timeout 120 -r requirements.txt \
+# Prefer IPv4 during builds: some cloud networks advertise IPv6 without a usable route.
+RUN printf 'precedence ::ffff:0:0/96  100\n' >> /etc/gai.conf \
+    && pip install --disable-pip-version-check --no-cache-dir --retries 10 --timeout 120 -r requirements.txt \
     && python -m nltk.downloader -d "${NLTK_DATA}" punkt punkt_tab \
     && chmod -R a+rX "${NLTK_DATA}"
 
