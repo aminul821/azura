@@ -14,11 +14,26 @@ RUN apt-get update \
 
 WORKDIR /app
 COPY requirements.txt .
-# Prefer IPv4 during builds: some cloud networks advertise IPv6 without a usable route.
+# Prefer IPv4 and TLS 1.2 during builds: some cloud networks advertise an
+# unusable IPv6 route and interrupt Python TLS 1.3 handshakes to PyPI.
 RUN printf 'precedence ::ffff:0:0/96  100\n' >> /etc/gai.conf \
+    && printf '%s\n' \
+        'openssl_conf = openssl_init' \
+        '' \
+        '[openssl_init]' \
+        'ssl_conf = ssl_sect' \
+        '' \
+        '[ssl_sect]' \
+        'system_default = system_default_sect' \
+        '' \
+        '[system_default_sect]' \
+        'MinProtocol = TLSv1.2' \
+        'MaxProtocol = TLSv1.2' > /tmp/openssl-tls12.cnf \
+    && export OPENSSL_CONF=/tmp/openssl-tls12.cnf \
     && pip install --disable-pip-version-check --no-cache-dir --retries 10 --timeout 120 -r requirements.txt \
     && python -m nltk.downloader -d "${NLTK_DATA}" punkt punkt_tab \
-    && chmod -R a+rX "${NLTK_DATA}"
+    && chmod -R a+rX "${NLTK_DATA}" \
+    && rm -f /tmp/openssl-tls12.cnf
 
 COPY --chown=azura:azura . /app
 USER azura
