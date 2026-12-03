@@ -5,7 +5,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     NLTK_DATA=/usr/share/nltk_data
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg \
+    && apt-get install -y --no-install-recommends ca-certificates ffmpeg \
+    && update-ca-certificates \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --create-home --uid 10001 azura \
     && mkdir -p /state \
