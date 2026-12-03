@@ -1,3 +1,5 @@
+FROM denoland/deno:bin-2.9.7 AS deno
+
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -11,6 +13,8 @@ RUN apt-get update \
     && useradd --create-home --uid 10001 azura \
     && mkdir -p /state \
     && chown azura:azura /state
+
+COPY --from=deno /deno /usr/local/bin/deno
 
 WORKDIR /app
 COPY requirements.txt .
