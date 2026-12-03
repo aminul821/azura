@@ -28,6 +28,8 @@ SESSION_NAMES = os.getenv("SESSION_NAMES", "main,alt")
 
 NEWS_API_KEY = os.getenv("NEWS_API_KEY", "").strip()
 GENIUS_TOKEN = os.getenv("GENIUS_TOKEN", "").strip()
+# Optional Netscape-format YouTube cookies stored only on the deployment host.
+YT_DLP_COOKIES_FILE = os.getenv("YT_DLP_COOKIES_FILE", "").strip()
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
 GROQ_PRIMARY_MODEL = os.getenv("GROQ_PRIMARY_MODEL", "llama-3.3-70b-versatile").strip()
 GROQ_FAST_MODEL = os.getenv("GROQ_FAST_MODEL", "llama-3.1-8b-instant").strip()
