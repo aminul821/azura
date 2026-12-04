@@ -6,6 +6,7 @@ from telethon import events
 
 import config
 from azura_core.ai_router import ai_router
+from azura_core.owner_profile import OWNER_PROFILE_PROMPT
 
 
 SYSTEM_PROMPT = """
@@ -15,7 +16,7 @@ when the other person uses Hinglish; never use Hindi script. Be warm and respect
 not robotic, not overly romantic, and never claim to be ChatGPT. Keep normal replies
 short and clear. Maintain the same personality, context, and tone across model
 fallbacks. Do not claim actions were performed unless they were actually completed.
-"""
+""" + OWNER_PROFILE_PROMPT
 
 
 def setup(client):
