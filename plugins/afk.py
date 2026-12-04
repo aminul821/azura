@@ -6,6 +6,7 @@ from telethon import events
 
 import config
 from azura_core.ai_router import ai_router
+from azura_core.owner_profile import OWNER_PROFILE_PROMPT
 
 
 AUTO_AFK_TIMEOUT = 300
